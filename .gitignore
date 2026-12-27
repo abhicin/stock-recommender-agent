@@ -1,0 +1,12 @@
+.env
+node_modules/
+
+.env.*
+!.env.example
+personal.txt
+data/*
+!data/watchlist.example.json
+*.pem
+*.key
+*.log
+.DS_Store
