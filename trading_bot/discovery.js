@@ -7,8 +7,17 @@ export const groups = ["Bullish stocks", "Bearish stocks", "Breakout watch", "Lo
 const day = 86400000;
 const base = "https://data.alpaca.markets";
 
+// Match common share-class spellings without changing provider request symbols.
+export function tickerKey(symbol) {
+  return symbol.trim().toUpperCase().replaceAll("-", ".");
+}
+
+export function watchlistKeys({ rows, skipped }) {
+  return new Set([...rows.map(row => row.symbol), ...skipped].map(tickerKey));
+}
+
 export function eligible(asset, excluded) {
-  return asset.tradable && asset.status === "active" && !excluded.has(asset.symbol) &&
+  return asset.tradable && asset.status === "active" && !excluded.has(tickerKey(asset.symbol)) &&
     ["NYSE","NASDAQ","AMEX","ARCA","BATS","NYSEARCA","NYSEAMERICAN"].includes(asset.exchange) &&
     /^[A-Z][A-Z.\-]{0,9}$/.test(asset.symbol) &&
     !/\b(warrants?|rights|units|preferred|depositary shares each representing|exchange.traded notes?)\b/i.test(asset.name);

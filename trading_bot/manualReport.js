@@ -1,4 +1,4 @@
-import { groups } from "./discovery.js";
+import { groups, tickerKey, watchlistKeys } from "./discovery.js";
 import { explain, legend } from "./insights.js";
 import { formatReport } from "./recommend.js";
 
@@ -49,6 +49,16 @@ export function render({ rows, skipped, text, discovery }) {
     html += "<p>" + escape(missing) + "</p>";
   }
   if (discovery) {
+    const seen = watchlistKeys({ rows, skipped });
+    const unique = ({ symbol }) => {
+      const key = tickerKey(symbol);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    };
+    const selected = discovery.rows.filter(unique);
+    const summary = discovery.summary.replace(/\d+ selections?\b/, selected.length + " selections");
+    discovery = { ...discovery, summary, rows: selected, watch: discovery.watch?.filter(unique) };
     lines.push("", "Market discovery", discovery.summary);
     html += "<h2>Market discovery</h2><p>" + escape(discovery.summary) + "</p>";
     if (discovery.rows.length || discovery.watch) {

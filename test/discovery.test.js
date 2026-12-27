@@ -29,7 +29,7 @@ test("rank groups respect direction, risk and price", () => {
   assert.equal(classify({...row,atr:10},bars),null);
   assert.equal(classify({...row,stance:"WAIT"},bars),null);
   const report = sampleReport();
-  const result = render({...report,discovery:{rows:[{...row,group:groups[2]}],summary:"SIP"}});
+  const result = render({...report,discovery:{rows:[{...row,symbol:"NEW",group:groups[2]}],summary:"SIP"}});
   for (const body of Object.values(result)) assert.match(body,/My watchlist[\s\S]+Market discovery[\s\S]+Breakout watch/);
 });
 test("morning uses last trading day across a weekend", async () => {
@@ -86,5 +86,21 @@ test("zero selections still lists all 22 liquidity passers in both messages", as
 test("each ticker appears under its own discovery category", () => {
   for (const body of Object.values(render(sampleReport()))) {
     assert.match(body,/Strong Opportunities \(1\)[\s\S]*IDEA[\s\S]*Emerging Opportunities \(1\)[\s\S]*EARLY[\s\S]*Stocks to Watch \(1\)[\s\S]*DEMOX/);
+  }
+});
+
+test("watchlist and unpriced symbols stay out of all discovery lists on both channels", () => {
+  const report = sampleReport();
+  report.skipped = ["BRK-B"];
+  const d = report.discovery;
+  d.rows.push({...d.rows[0], symbol:" demo "});
+  d.watch.push({symbol:"BRK.B", emerging:true}, {symbol:"TEST"}, {symbol:"MOCK"}, {symbol:"IDEA"});
+  for (const body of Object.values(render(report))) {
+    const discovery = body.split("Market discovery")[1];
+    assert.doesNotMatch(discovery, /\b(DEMO|BRK[.-]B|TEST|MOCK)\b/i);
+    assert.equal(discovery.match(/\bIDEA\b/g).length, 1);
+    assert.match(discovery, /Strong Opportunities \(1\)/);
+    assert.match(discovery, /Emerging Opportunities \(1\)/);
+    assert.match(discovery, /Stocks to Watch \(1\)/);
   }
 });
