@@ -1,5 +1,5 @@
 import { discover } from "./trading_bot/discovery.js";
-import { easternDate, sessionOpen } from "./trading_bot/market/calendar.js";
+import { easternDate, sessionOpen, previousSession } from "./trading_bot/market/calendar.js";
 import { notifyConfig, emailReady, sendEmail, emailFailure } from "./trading_bot/notify.js";
 import { buildReport } from "./trading_bot/recommend.js";
 import { sampleReport, render, sendTelegram } from "./trading_bot/manualReport.js";
@@ -14,12 +14,14 @@ async function run(mode) {
     console.log(sample.text, "\nTelegram preview\n", render(sample).telegram);
     return;
   }
+  const morning = mode === "scheduled" && process.env.REPORT_SLOT === "morning";
   let sessionDate;
   if (mode === "scheduled" || mode === "calendar-test") {
     sessionDate = easternDate(new Date());
     const open = await sessionOpen(sessionDate);
     console.log(open ? "Calendar verified: trading day." : "Calendar verified: market closed.");
     if (!open || mode === "calendar-test") return;
+    if (morning) sessionDate = await previousSession(sessionDate);
     mode = "live";
   }
   if (!["sample", "live", "email-test"].includes(mode)) throw new Error();
@@ -34,9 +36,19 @@ async function run(mode) {
   }
   if (mode === "live" && !env.STOCK_WATCHLIST?.trim()) throw new Error();
   const report = mode === "live" ? await buildReport(env.STOCK_WATCHLIST, sessionDate) : sampleReport();
+  if (mode === "live" && env.APCA_API_KEY_ID) {
+    const excluded = new Set([...report.rows.map(r => r.symbol), ...report.skipped]);
+    try {
+      report.discovery = await discover(excluded, sessionDate);
+    } catch {
+      report.discovery = { rows: [], summary: "Market scan unavailable. Watchlist only." };
+    }
+    const title = morning ? "Pre-market · prior session " : "After close · ";
+    if (sessionDate) report.text = title + sessionDate + " | " + report.text;
+  }
   const { html, telegram } = render(report);
   const results = await Promise.allSettled([
-    sendEmail(cfg, report.text, html),
+    sendEmail(cfg, report.discovery ? telegram : report.text, html),
     ...(emailOnly ? [] : [sendTelegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, telegram)]),
   ]);
   results.forEach((result, index) => {

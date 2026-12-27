@@ -194,10 +194,12 @@ export async function buildReport(privateList, sessionDate) {
   const provider = chartProvider();
   const getChart = async symbol => {
     const chart = await provider(symbol);
-    if (sessionDate && chart.bars.at(-1)?.t?.slice(0, 10) !== sessionDate) {
+    if (!sessionDate) return chart;
+    const bars = chart.bars.filter(b => b.t.slice(0, 10) <= sessionDate);
+    if (bars.at(-1)?.t.slice(0, 10) !== sessionDate) {
       throw new Error("Missing current session bar");
     }
-    return chart;
+    return { ...chart, bars, price: bars.at(-1).c };
   };
   const evaluated = await mapPool(items, 4, (item) => evaluateWatchItem(item, config, getChart));
   const ok = evaluated.filter((r) => !r.error && r.buyAt != null);

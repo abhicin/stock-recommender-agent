@@ -4,7 +4,18 @@ Generate stock and ETF recommendations from daily prices and Yahoo Finance headl
 
 ## Daily reports
 
-The original repository targets **4:30 p.m. America/New_York** each weekday, including early-close days. GitHub Actions may start late. The agent checks the Alpaca trading calendar, skips holidays and excludes symbols missing that session’s daily bar. Calendar failures or no usable prices stop delivery. The schedule requires Alpaca keys, a private watchlist and both delivery channels. Forks must opt in with the Actions variable `ENABLE_DAILY_REPORT=true`. Use **calendar-test** to check calendar access without sending anything.
+The original repository targets **8:30 a.m. and 4:30 p.m. America/New_York** each weekday, including early-close days. GitHub Actions may start late. The agent checks the Alpaca trading calendar, skips holidays and excludes symbols missing that session’s daily bar. Calendar failures or no usable prices stop delivery. The schedule requires Alpaca keys, a private watchlist and both delivery channels. Forks must opt in with the Actions variable `ENABLE_DAILY_REPORT=true`. Use **calendar-test** to check calendar access without sending anything.
+
+## Market discovery
+
+Morning reports use the previous trading session’s completed bars and refresh news at run time. These prices are not premarket quotes. Afternoon reports require the current session’s bar. Your watchlist uses IEX and Yahoo headlines. Scheduled and manual live reports with Alpaca credentials also scan for new ideas outside the watchlist, even when some watchlist symbols have no prices.
+
+- The scanner requests active, tradable US exchange listings in batches. OTC, warrants, rights, units and preferred listings are filtered using exchange and name fields. ETF classification uses name matching and may miss some funds.
+- Discovery uses delayed consolidated SIP bars where available. An access denial falls back to IEX, whose volume covers only one exchange. Each report identifies the feed, date, coverage, liquidity count and number of matches.
+- Set the Actions variable `MIN_STOCK_PRICE` to change the default strict cutoff of $1. The latest close must exceed it. Require at least 50 daily bars, prior 20-session average volume over 1 million shares, latest volume over 1.5 times that average and closing price times volume of at least $5 million.
+- Long candidates require RSI above 50 through 70, MACD above its signal and close above SMA20. Shorts require RSI from 30 to below 50, MACD below its signal and close below SMA20. Both require estimated reward of at least twice the risk. Alpaca headlines from the last 48 hours are checked for conflicting sentiment. Missing headlines are marked unavailable.
+- Each symbol appears once. ETFs take priority, then stocks at or below $5, then bullish breakout candidates within 2% of or above the prior 20-session high, then other bullish and bearish stocks. Up to five per group are ranked by technical strength with relative volume breaking ties. Empty groups are omitted. A short signal does not verify borrow availability.
+- Select **scan-test** for aggregate coverage without reading the watchlist or sending notifications. This check includes every eligible symbol. Actual reports exclude your watchlist. A scanner outage produces a watchlist-only report with a warning.
 
 ## Reading the signals
 
