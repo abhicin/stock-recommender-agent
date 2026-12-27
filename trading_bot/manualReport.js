@@ -12,6 +12,7 @@ export function sampleReport() {
       chart: "Downtrend near resistance", news: "News: weaker outlook." },
   ];
   const discovery = {
+    watch: [{symbol:"EARLY", relative:2.5, emerging:true, reason:"No valid 1:2 risk/reward setup"}, {symbol:"DEMOX", relative:2.3, reason:"Neutral chart signal"}],
     summary: "Fictional scan · 1 selection",
     rows: [{ ...rows[0], symbol: "IDEA", group: groups[2], kind: "stock",
       chart: "Near the prior high", indicators: rows[0].indicators + " · Volume 1.8× average" }],
@@ -50,7 +51,34 @@ export function render({ rows, skipped, text, discovery }) {
   if (discovery) {
     lines.push("", "Market discovery", discovery.summary);
     html += "<h2>Market discovery</h2><p>" + escape(discovery.summary) + "</p>";
+    if (discovery.rows.length || discovery.watch) {
+      const strong = "Strong Opportunities (" + discovery.rows.length + ")";
+      lines.push("", strong);
+      html += "<h3>" + strong + "</h3>";
+      if (!discovery.rows.length) {
+        lines.push("No qualifying tickers.");
+        html += "<p>No qualifying tickers.</p>";
+      }
+    }
     for (const label of groups) section(label, discovery.rows.filter(r => r.group === label));
+    for (const emerging of [true, false]) {
+      if (!discovery.watch) break;
+      const watch = discovery.watch.filter(r => Boolean(r.emerging) === emerging);
+      const heading = (emerging ? "Emerging Opportunities" : "Stocks to Watch") + " (" + watch.length + ")";
+      const note = watch.length ? "Monitor only · volume vs 20-day average" +
+        (watch.length > 50 ? " · showing top 50 of " + watch.length : "") : "No qualifying tickers.";
+      lines.push("", heading, note);
+      html += "<h3>" + heading + "</h3><p>" + note + "</p>";
+      const reasons = new Map();
+      for (const { symbol, relative, reason } of watch.slice(0, 50)) {
+        if (!reasons.has(reason)) reasons.set(reason, []);
+        reasons.get(reason).push(symbol + " (" + relative.toFixed(2) + "×)");
+      }
+      for (const [reason, tickers] of reasons) {
+        lines.push("", reason, tickers.join(", "));
+        html += "<p><b>" + escape(reason) + "</b><br>" + escape(tickers.join(", ")) + "</p>";
+      }
+    }
   }
   html += "<h3>Signal guide</h3>" + legend.map(line => "<p>" + escape(line) + "</p>").join("") + "</div>";
   lines.push("", "Signal guide", ...legend);

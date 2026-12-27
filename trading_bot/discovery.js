@@ -25,12 +25,20 @@ export function liquidity(bars, floor) {
   return relative;
 }
 
-export function classify(row, bars) {
+export function screeningReason(row, minReward = 2) {
   const d = row.technical;
   const long = row.stance === "GO LONG";
-  if (!d || row.stance === "WAIT" || !(riskPlan(row)?.reward >= 2)) return null;
+  if (!d) return "Indicators unavailable";
+  if (row.stance === "WAIT") return "Neutral chart signal";
+  if (!(riskPlan(row)?.reward >= minReward)) return "No valid 1:2 risk/reward setup";
   if (long ? !(d.rsi14 > 50 && d.rsi14 <= 70 && d.macd > d.signal && row.price > d.sma20)
-           : !(d.rsi14 < 50 && d.rsi14 >= 30 && d.macd < d.signal && row.price < d.sma20)) return null;
+           : !(d.rsi14 < 50 && d.rsi14 >= 30 && d.macd < d.signal && row.price < d.sma20)) return "RSI, MACD and trend do not all confirm";
+  return null;
+}
+
+export function classify(row, bars) {
+  if (screeningReason(row)) return null;
+  const long = row.stance === "GO LONG";
   if (row.kind === "etf") return groups[4];
   if (row.price <= 5) return groups[3];
   const high = Math.max(...bars.slice(-21,-1).map(b => b.h));
@@ -91,6 +99,7 @@ export async function discover(excluded, date, env = process.env, request = fetc
   }
   let covered = 0, liquid = 0, failed = 0;
   const candidates = [];
+  const screened = [];
   for (let i = 0; i < assets.length; i += 100) {
     if (Date.now() > deadline) { failed += assets.length - i; break; }
     const batch = assets.slice(i,i+100);
@@ -114,8 +123,11 @@ export async function discover(excluded, date, env = process.env, request = fetc
       const item = {symbol:asset.symbol,kind};
       const chart = async () => ({ bars, price:bars.at(-1).c });
       const row = await evaluateWatchItem(item, undefined, chart, async () => []);
+      const result = { symbol:item.symbol, relative, reason:screeningReason(row),
+        emerging: Boolean(screeningReason(row)) && !screeningReason(row, 1.5) };
+      screened.push(result);
       const group = classify(row,bars);
-      if (group) candidates.push({group, item, chart, relative, strength:Math.abs(row.chartScore)});
+      if (group) candidates.push({result, group, item, chart, relative, strength:Math.abs(row.chartScore)});
     }
   }
   if (!covered) throw new Error("No coverage");
@@ -127,18 +139,27 @@ export async function discover(excluded, date, env = process.env, request = fetc
       return data.news.map(n => ({title:n.headline, description:n.summary}));
     } catch { newsErrors++; return []; }
   };
+  for (const c of candidates) c.result.reason = "News check pending at scan cutoff";
   candidates.sort((a,b) => b.strength - a.strength || b.relative - a.relative);
   for (const candidate of candidates) {
     if (Date.now() > deadline) { newsErrors++; break; }
     const {group,item,chart,relative} = candidate;
-    if (rows.filter(r => r.group === group).length >= 5) continue;
+    if (rows.filter(r => r.group === group).length >= 5) {
+      candidate.result.reason = "Outside group top five";
+      continue;
+    }
     const row = await evaluateWatchItem(item, undefined, chart, news);
-    if (row.stance === "WAIT" || row.tone === (row.stance === "GO LONG" ? "bearish" : "bullish")) continue;
+    if (row.stance === "WAIT" || row.tone === (row.stance === "GO LONG" ? "bearish" : "bullish")) {
+      candidate.result.reason = "Conflicting news";
+      continue;
+    }
+    candidate.result.reason = null;
     row.indicators += " · Volume " + relative.toFixed(2) + "× average";
     rows.push({...row, group});
   }
   const summary = params.feed.toUpperCase() + " · " + date + " · " + covered + "/" + assets.length +
     " with daily history · " + liquid + " passed liquidity · " + rows.length + " selections" +
     (failed ? " · incomplete batch coverage" : "") + (newsErrors ? " · incomplete news checks" : "");
-  return {rows, summary, date};
+  const watch = screened.filter(r => r.reason).sort((a,b) => b.relative - a.relative);
+  return {rows, summary, date, watch};
 }

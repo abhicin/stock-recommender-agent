@@ -67,3 +67,24 @@ test("full scan ranks qualifying candidates, caps each group and excludes person
   assert.deepEqual(result.rows.map(row => row.symbol), [..."FEDCB"]);
   assert.ok(result.rows.every(row => row.group === "Bearish stocks"));
 });
+
+test("zero selections still lists all 22 liquidity passers in both messages", async () => {
+  const assets = [..."ABCDEFGHIJKLMNOPQRSTUV"].map(symbol => ({...asset,symbol}));
+  const daily = [...bars.slice(0,-1),{...bars.at(-1),v:4000000}];
+  const discovery = await discover(new Set(),"2025-01-03",env,async url => {
+    if (url.includes("/v2/assets")) return Response.json(assets);
+    return Response.json({bars:Object.fromEntries(assets.map(a => [a.symbol,daily]))});
+  });
+  assert.equal(discovery.rows.length,0);
+  assert.equal(discovery.watch.length,22);
+  for (const body of Object.values(render({...sampleReport(), discovery}))) {
+    assert.match(body,/Neutral chart signal/);
+    for (const a of assets) assert.ok(body.includes(a.symbol+" (2.00×)"));
+  }
+});
+
+test("each ticker appears under its own discovery category", () => {
+  for (const body of Object.values(render(sampleReport()))) {
+    assert.match(body,/Strong Opportunities \(1\)[\s\S]*IDEA[\s\S]*Emerging Opportunities \(1\)[\s\S]*EARLY[\s\S]*Stocks to Watch \(1\)[\s\S]*DEMOX/);
+  }
+});
