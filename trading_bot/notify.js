@@ -57,7 +57,7 @@ export async function sendEmail(cfg, text, html) {
     port: cfg.smtpPort,
     requireTLS: true,
     secure: cfg.smtpSecure || cfg.smtpPort === 465,
-    auth: { user: cfg.smtpUser, pass: cfg.smtpPass },
+    auth: { user: cfg.smtpUser, pass: cfg.smtpHost.toLowerCase() === "smtp.gmail.com" ? cfg.smtpPass.replace(/\s/g, "") : cfg.smtpPass },
   });
   const subject = (text.split("\n")[0] || "Stock recommendations").slice(0, 120);
   await transport.sendMail({
@@ -118,4 +118,19 @@ export async function sendReport(text, env = process.env) {
   if (sent.length) parts.push(`Sent ${sent.join(" and ")}.`);
   if (problems.length) parts.push(problems.join(" "));
   return { sent, problems, summary: parts.join(" ") };
+}
+
+// Only emit fixed messages. SMTP replies may contain addresses or credentials.
+export function emailFailure(error) {
+  if (error?.responseCode === 534) return "SMTP 534: check app password and account security.";
+  if (error?.responseCode === 535) return "SMTP 535: login rejected. Check SMTP_USER and SMTP_PASS.";
+  switch (error?.code) {
+    case "EAUTH": return "SMTP login failed. Check SMTP_USER and SMTP_PASS.";
+    case "EENVELOPE": return "Check sender and NOTIFY_EMAIL_TO addresses.";
+    case "EDNS": case "ECONNECTION": case "ETIMEDOUT": case "ESOCKET":
+      return "SMTP connection failed. Check host, port and network access.";
+    case "ETLS": return "SMTP TLS negotiation failed. Check host and port.";
+    case "EMESSAGE": return "SMTP server rejected the message.";
+    default: return "SMTP delivery failed without a recognized error code.";
+  }
 }

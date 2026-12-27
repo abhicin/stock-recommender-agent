@@ -42,3 +42,15 @@ test("no delivery by default and incomplete configuration reported", async () =>
   assert.deepEqual((await sendReport("test", {})).sent, []);
   assert.equal((await sendReport("test", { NOTIFY_EMAIL_TO: "me@example.org" })).problems.length, 1);
 });
+
+test("email diagnostics exclude raw provider errors and Gmail accepts grouped app passwords", async t => {
+  const { emailFailure, sendEmail, notifyConfig } = await import("../trading_bot/notify.js");
+  const diagnostic = emailFailure({ responseCode: 535, message: "private@example.org" });
+  assert.match(diagnostic, /535/);
+  assert.doesNotMatch(diagnostic, /private/);
+  t.mock.method(nodemailer, "createTransport", options => {
+    assert.equal(options.auth.pass, "abcdefgh");
+    return { sendMail: () => {} };
+  });
+  await sendEmail(notifyConfig({ ...env, SMTP_HOST: "smtp.gmail.com", SMTP_PASS: "abcd efgh" }), "test");
+});

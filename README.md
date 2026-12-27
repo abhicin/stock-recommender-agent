@@ -8,7 +8,7 @@ This workflow runs only on demand on the main branch. There is no schedule. To u
 
 1. Open **Actions → Stock Recommendations Agent → Run workflow**. Select **main** and **preview**. The public log shows fictional examples only. You can also run `node manual.js preview` locally after installation.
 2. In **Settings → Secrets and variables → Actions → New repository secret**, create each of the five secrets below separately. Enter raw values without quotes. Never put credentials or tickers into workflow inputs.
-3. Select **sample** and run once. This sends a fictional HTML email and short Telegram message. Check both destinations and spam. If either service fails, check its settings before retrying. A retry sends to both again.
+3. Select **sample** and run once. This sends a fictional HTML email and short Telegram message. Check both destinations and spam. If either service fails, check its settings before retrying. To retry just the fictional email, select **email-test**. This skips Telegram and market data. For SMTP 535, check that SMTP_USER is the full Gmail address and SMTP_PASS is a Google app password for that account.
 4. When ready, configure the private watchlist and choose **live** to send one real market report. No orders are submitted.
 
 | Secret | Value |

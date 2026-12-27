@@ -1,4 +1,4 @@
-import { notifyConfig, emailReady, sendEmail } from "./trading_bot/notify.js";
+import { notifyConfig, emailReady, sendEmail, emailFailure } from "./trading_bot/notify.js";
 import { buildReport } from "./trading_bot/recommend.js";
 import { sampleReport, render, sendTelegram } from "./trading_bot/manualReport.js";
 
@@ -8,12 +8,13 @@ async function run(mode) {
     console.log(sample.text, "\nTelegram preview\n", render(sample).telegram);
     return;
   }
-  if (!["sample", "live"].includes(mode)) throw new Error();
+  if (!["sample", "live", "email-test"].includes(mode)) throw new Error();
   const env = process.env;
   const cfg = notifyConfig(env);
-  if (!emailReady(cfg) || !/^\d+:[\w-]+$/.test(env.TELEGRAM_BOT_TOKEN || "") ||
-      !env.TELEGRAM_CHAT_ID?.trim()) {
-    console.log("Check email and Telegram secrets. No messages sent.");
+  const emailOnly = mode === "email-test";
+  if (!emailReady(cfg) || (!emailOnly && (!/^\d+:[\w-]+$/.test(env.TELEGRAM_BOT_TOKEN || "") ||
+      !env.TELEGRAM_CHAT_ID?.trim()))) {
+    console.log(emailOnly ? "Check SMTP secrets and recipient. No messages sent." : "Check email and Telegram secrets. No messages sent.");
     process.exitCode = 1;
     return;
   }
@@ -22,12 +23,15 @@ async function run(mode) {
   const { html, telegram } = render(report);
   const results = await Promise.allSettled([
     sendEmail(cfg, report.text, html),
-    sendTelegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, telegram),
+    ...(emailOnly ? [] : [sendTelegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, telegram)]),
   ]);
   results.forEach((result, index) => {
     const ok = result.status === "fulfilled";
     console.log(index ? "Telegram" : "Email", ok ? "accepted" : "failed");
-    if (!ok) process.exitCode = 1;
+    if (!ok) {
+      if (index === 0) console.log(emailFailure(result.reason));
+      process.exitCode = 1;
+    }
   });
 }
 
