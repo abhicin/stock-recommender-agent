@@ -35,3 +35,18 @@ test("missing channel stops sample delivery without exposing private settings", 
   assert.match(result.stdout, /No messages sent/);
   assert.doesNotMatch(result.stdout + result.stderr, /private-/);
 });
+
+test("Telegram keeps the indicator glossary together after a long report", async () => {
+  const { telegram } = render(sampleReport());
+  const parts = [];
+  const full = "Example watchlist\n".repeat(100) + telegram;
+  await sendTelegram("123:dummy", "456", full, async (_, options) => {
+    parts.push(JSON.parse(options.body).text);
+    return Response.json({ok:true});
+  });
+  assert.equal(parts.join(""), full);
+  for (const term of ["Signal guide", "Relative Strength Index", "Moving Average Convergence Divergence",
+    "Simple moving averages", "Relative volume", "Average True Range", "Risk/reward", "SIP"]) {
+    assert.ok(parts.at(-1).includes(term), term);
+  }
+});

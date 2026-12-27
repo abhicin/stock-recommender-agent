@@ -80,6 +80,28 @@ Morning reports use the previous trading session’s completed bars and refresh 
 - **Strong Opportunities** lists selected tickers under their strategy groups. **Emerging Opportunities** lists technically aligned liquidity passers with risk/reward of at least 1:1.5 but below 1:2. **Stocks to Watch** includes the remaining unselected liquidity passers, including ETFs. The latter two lists are for monitoring only, with up to 50 tickers each by relative volume grouped by the first exclusion reason. News may not have been checked for these tickers.
 - Select **scan-test** for aggregate coverage without reading the watchlist or sending notifications. This check includes every eligible symbol. Actual reports exclude your watchlist. A scanner outage produces a watchlist-only report with a warning.
 
+## Indicator glossary
+
+A **session** is a trading day. Two different 20-day averages appear in the report. **SMA20 measures price** in dollars. **Average volume measures activity** in shares.
+
+| Report term | How to read it |
+| --- | --- |
+| RSI(14) | The Relative Strength Index compares smoothed gains and losses over 14 sessions. It ranges from 0 to 100. Above 50 means gains dominate. Above 70 is often called overbought and below 30 oversold. Either condition can persist. |
+| MACD (12, 26, 9) | Moving Average Convergence Divergence subtracts the 26-session exponential moving average from the 12-session one. Exponential averages give newer prices more weight. The signal line is a 9-session exponential average of MACD. A value above the line favors bullish momentum. A crossover requires a change of sides. |
+| SMA20 and SMA50 | Simple moving averages give equal weight to each of the latest 20 or 50 closes. Discovery compares the close with SMA20. The chart score uses deviation from SMA50 to assess whether price might move back toward its average. |
+| Relative volume | Latest session shares divided by the mean of the preceding 20 sessions, excluding the latest one. For example, 5 million shares against a 2 million average is 2.5×. Shortened sessions can depress the ratio. |
+| Dollar volume | Latest closing price times shares traded. This approximates trading activity in dollars. It does not measure the spread or guarantee a fill. |
+| Daily change | Percentage change from the previous available daily close. This differs from the 20-session relative volume multiple. |
+| Support, resistance and breakout | Support and resistance use the lowest low and highest high of the latest 20 sessions. Breakout watch compares the close with the prior 20-session high, excluding the latest bar. Proximity alone does not confirm a breakout. |
+| ATR(14) | Average True Range averages the last 14 true ranges. Each is the largest of the high minus low, the absolute gap from the previous close to the high, and the absolute gap from the previous close to the low. |
+| Entry, target, stop | Estimated opening, profit-taking and loss-limiting prices. With a $100 long entry and $2 ATR, the illustrative stop is $97. For a short at $100 it is $103. |
+| Risk/reward | Divide the absolute distance from entry to target by the absolute distance from entry to stop. A $100 entry, $97 stop and $106 target give $3 risk and $6 reward, shown as 1:2. Execution costs and gaps can change the result. |
+| News sentiment | The agent scores keywords in headlines and descriptions. Mixed means the average is near zero. Unavailable means coverage was missing or could not be retrieved. |
+| SIP and IEX | Securities Information Processor (SIP) data consolidates US trading venues. Investors Exchange (IEX) data covers a single venue. Prices and volumes may differ. |
+| Equity, ETF and ETP | An equity generally represents ownership in a company. An exchange-traded fund (ETF) is one type of exchange-traded product (ETP). Leveraged or inverse products can behave very differently over multiple days. |
+
+**Example of a mixed signal.** RSI of 58 and MACD of 0.8 above a signal line of 0.5 support bullish momentum. If the close is $98 and SMA20 is $100, price is still below its 20-session average. The bullish trend check fails even though both momentum indicators agree.
+
 ## Reading the signals
 
 - **GO LONG** means the technical score reached +0.15. Entry is the estimated buy level.

@@ -91,7 +91,7 @@ export function render({ rows, skipped, text, discovery }) {
       const watch = discovery.watch.filter(r => Boolean(r.emerging) === emerging);
       const cap = discovery.cfg?.watchLimit ?? 50;
       const heading = (emerging ? "Emerging Opportunities" : "Stocks to Watch") + " (" + watch.length + ")";
-      const note = watch.length ? "Monitor only · volume vs 20-day average" +
+      const note = watch.length ? "Monitor only · volume vs prior 20-session average volume" +
         (watch.length > cap ? " · showing top " + cap + " of " + watch.length : "") : "No qualifying tickers.";
       lines.push("", heading, note);
       html += "<h3>" + heading + "</h3><p>" + note + "</p>";
@@ -104,7 +104,7 @@ export function render({ rows, skipped, text, discovery }) {
       for (const [reason, tickers] of reasons) {
         const next = reason.startsWith("No valid") ? "Recheck when reward meets the minimum relative to risk." :
           reason.startsWith("Neutral") ? "Watch for a chart score outside the neutral range." :
-          reason.startsWith("RSI") ? "Watch for RSI, MACD and the 20-day average to agree." :
+          reason.startsWith("RSI") ? "Compare RSI with 50, MACD with its signal line and the closing price with SMA20." :
           reason === "Conflicting news" ? "Recheck after headline sentiment changes." : "";
         const heading = reason + (next ? " · " + next : "");
         lines.push("", heading, ...tickers);
@@ -119,10 +119,17 @@ export function render({ rows, skipped, text, discovery }) {
 
 export async function sendTelegram(token, chat, text, request = fetch) {
   if (!/^[0-9]+:[\w-]+$/.test(token)) throw new Error("Invalid Telegram token");
+  // Keep the closing reference together when a long report spans messages.
+  const guide = text.lastIndexOf("\nSignal guide\n");
   const chars = Array.from(text);
+  let beforeGuide = guide < 0 ? -1 : Array.from(text.slice(0, guide + 1)).length;
   while (chars.length) {
     const boundary = chars.length > 2000 ? chars.lastIndexOf("\n", 1999) : -1;
-    const part = chars.splice(0, boundary > 0 ? boundary + 1 : 2000).join("");
+    const limit = boundary > 0 ? boundary + 1 : 2000;
+    const split = chars.length > 2000 && beforeGuide > 0 && beforeGuide < limit;
+    const size = split ? beforeGuide : limit;
+    const part = chars.splice(0, size).join("");
+    beforeGuide -= size;
     const response = await request("https://api.telegram.org/bot" + token + "/sendMessage", {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(20000),
       headers: { "Content-Type": "application/json" },
