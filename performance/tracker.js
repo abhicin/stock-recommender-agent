@@ -35,7 +35,7 @@ export async function storage(env, request=fetch) {
     state = JSON.parse(raw);
     if (!Array.isArray(state.records) || !state.sent) throw Error("schema");
   }
-  return {state, async save(){
+  return {state, get exists(){ return Boolean(sha); }, async save(){
     await check();
     const updated = await api(path,{sha,message:"Update simulated results",
       content:Buffer.from(JSON.stringify(state)).toString("base64")});

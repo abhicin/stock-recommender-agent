@@ -216,7 +216,7 @@ For manual setup create the private repository with an initial README, save the 
 | `TRACK_WATCHLIST` | true | Capture new watchlist signals |
 | `TRACK_DISCOVERY` | true | Capture new strong discoveries |
 
-After the first scheduled delivery look for **performance.json** in the private repository. If tracking fails, check the Actions run, token expiration and Alpaca access. Daily delivery runs first. A failed storage write can lose that run's new signals. A failed market request leaves prior outcomes for a later retry. The weekly report uses the usual delivery channels. Successful channels are marked individually to reduce duplicate sends on same-day retries.
+Run **Actions → Stock Recommendations Agent → Run workflow → tracking-test** to check scheduling, private storage and Alpaca five-minute benchmark data without sending messages. This initializes an empty history if missing and leaves existing records unchanged. After validation or the first scheduled delivery look for **performance.json** in the private repository. If tracking fails, check the Actions run, token expiration and Alpaca access. Daily delivery runs first. A failed storage write can lose that run's new signals. A failed market request leaves prior outcomes for a later retry. The weekly report uses the usual delivery channels. Successful channels are marked individually to reduce duplicate sends on same-day retries.
 
 ### Reading weekly results
 
