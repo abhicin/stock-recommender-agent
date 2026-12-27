@@ -1,18 +1,21 @@
 name: Stock Recommendations Agent
 on:
+  schedule:
+    - cron: '30 16 * * 1-5'
+      timezone: America/New_York
   workflow_dispatch:
     inputs:
       mode:
         description: "Preview is offline. Sample sends both. Email-test sends only fictional email. Live sends your watchlist."
         type: choice
-        options: [preview, sample, email-test, live]
+        options: [preview, sample, email-test, calendar-test, live]
         default: preview
         required: true
 permissions:
   contents: read
 jobs:
   report:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || github.repository == 'abhicin/stock-recommender-agent' || vars.ENABLE_DAILY_REPORT == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,10 +30,16 @@ jobs:
       - name: Preview fictional report without secrets
         if: inputs.mode == 'preview'
         run: node manual.js preview
-      - name: Send report
-        if: inputs.mode == 'email-test' || inputs.mode == 'sample' || inputs.mode == 'live'
+      - name: Verify market calendar without delivery
+        if: inputs.mode == 'calendar-test'
         env:
-          REPORT_MODE: ${{ inputs.mode }}
+          APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+          APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+        run: node manual.js calendar-test 2>/dev/null
+      - name: Send report
+        if: github.event_name == 'schedule' || inputs.mode == 'email-test' || inputs.mode == 'sample' || inputs.mode == 'live'
+        env:
+          REPORT_MODE: ${{ inputs.mode || 'scheduled' }}
           SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp.gmail.com' }}
           SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
@@ -38,7 +47,7 @@ jobs:
           NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
           TELEGRAM_BOT_TOKEN: ${{ inputs.mode != 'email-test' && secrets.TELEGRAM_BOT_TOKEN || '' }}
           TELEGRAM_CHAT_ID: ${{ inputs.mode != 'email-test' && secrets.TELEGRAM_CHAT_ID || '' }}
-          STOCK_WATCHLIST: ${{ inputs.mode == 'live' && secrets.STOCK_WATCHLIST || '' }}
-          APCA_API_KEY_ID: ${{ inputs.mode == 'live' && secrets.APCA_API_KEY_ID || '' }}
-          APCA_API_SECRET_KEY: ${{ inputs.mode == 'live' && secrets.APCA_API_SECRET_KEY || '' }}
+          STOCK_WATCHLIST: ${{ (github.event_name == 'schedule' || inputs.mode == 'live') && secrets.STOCK_WATCHLIST || '' }}
+          APCA_API_KEY_ID: ${{ (github.event_name == 'schedule' || inputs.mode == 'live') && secrets.APCA_API_KEY_ID || '' }}
+          APCA_API_SECRET_KEY: ${{ (github.event_name == 'schedule' || inputs.mode == 'live') && secrets.APCA_API_SECRET_KEY || '' }}
         run: node manual.js "$REPORT_MODE" 2>/dev/null

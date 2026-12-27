@@ -69,14 +69,14 @@ function rsi(close, period = 14) {
   }
   let avgGain = gains / period;
   let avgLoss = losses / period;
-  out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+  out[period] = avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : 100 - 100 / (1 + avgGain / avgLoss);
   for (let i = period + 1; i < close.length; i++) {
     const d = close[i] - close[i - 1];
     const g = d > 0 ? d : 0;
     const l = d < 0 ? -d : 0;
     avgGain = (avgGain * (period - 1) + g) / period;
     avgLoss = (avgLoss * (period - 1) + l) / period;
-    out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    out[i] = avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : 100 - 100 / (1 + avgGain / avgLoss);
   }
   return out;
 }
@@ -157,6 +157,7 @@ export function generateTechnicalSignal(bars, symbol = "") {
       };
     }
 
+    const oscillator = macd(close);
     const momentum = momentumSignal(close);
     const meanRev = meanReversionSignal(close);
     const trend = trendSignal(close);
@@ -178,6 +179,11 @@ export function generateTechnicalSignal(bars, symbol = "") {
     return {
       score,
       details: {
+        rsi14: rsi(close).at(-1),
+        macd: oscillator.macd.at(-1),
+        signal: oscillator.signal.at(-1),
+        sma20: sma(close, 20).at(-1),
+        sma50: sma(close, 50).at(-1),
         momentum,
         mean_reversion: meanRev,
         trend,

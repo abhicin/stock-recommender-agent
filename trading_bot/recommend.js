@@ -1,3 +1,4 @@
+import { legend, explain, price as formatPrice } from "./insights.js";
 /**
  * Watchlist recommendations in two lists: ETF and Stocks.
  * Each line is only for a ticker already on data/stock_watchlist.json.
@@ -53,10 +54,8 @@ function newsBlurb(headlines, score) {
 }
 
 export function formatLine(row) {
-  const buy = Number(row.buyAt).toFixed(row.price >= 1 ? 2 : 4);
-  const sell = Number(row.sellAt).toFixed(row.price >= 1 ? 2 : 4);
-  const cover = row.stance === "GO SHORT" ? " (cover)" : "";
-  return `- ${row.symbol} — ${row.stance}. Buy at ${buy}${cover}. Sell at ${sell}. Chart: ${row.chart}. ${row.news}`;
+  const { header, why, levels } = explain(row);
+  return "- " + header + " · " + levels + ". Chart: " + why + " " + row.chart + " " + row.indicators + " " + row.news;
 }
 
 export function formatReport(rows, generatedAt = new Date()) {
@@ -74,6 +73,7 @@ export function formatReport(rows, generatedAt = new Date()) {
     section("ETF", etf),
     "",
     section("Stocks", stocks),
+    "", "Signal guide", ...legend,
     "",
   ].join("\n");
 }
@@ -159,13 +159,23 @@ export async function evaluateWatchItem(item, config = defaultBotConfig(), getCh
   if (!levels || !(price > 0)) {
     return { symbol, kind, error: "chart had no usable bars" };
   }
+  const d = technical.details;
+  if (![d.rsi14, d.macd, d.signal, d.sma20, d.sma50].every(Number.isFinite)) {
+    return { symbol, kind, error: "insufficient technical history" };
+  }
   const targets = entryTargets({ stance, ...levels, price });
   return {
     symbol,
     kind,
     stance,
     score,
-    price,
+    ...levels, price,
+    conflict: Boolean(newsConflicts),
+    chartScore: technical.score,
+    tone: headlines.length ? (newsScore > 0.15 ? "bullish" : newsScore < -0.15 ? "bearish" : "mixed") : "unavailable",
+    indicators: "RSI(14) " + d.rsi14.toFixed(1) + " · MACD " + d.macd.toFixed(3) +
+      " vs signal " + d.signal.toFixed(3) + " · SMA20 $" + formatPrice(d.sma20) +
+      " · SMA50 $" + formatPrice(d.sma50),
     buyAt: targets.buyAt,
     sellAt: targets.sellAt,
     chart: `${technical.reasoning || "Mixed signals"} (net ${technical.score.toFixed(2)})`,
@@ -177,10 +187,17 @@ function errorLine(row) {
   return `- ${row.symbol} — no chart. ${row.error || "unknown error"}`;
 }
 
-export async function buildReport(privateList) {
+export async function buildReport(privateList, sessionDate) {
   const items = await readWatchlist(privateList);
   const config = defaultBotConfig();
-  const getChart = chartProvider();
+  const provider = chartProvider();
+  const getChart = async symbol => {
+    const chart = await provider(symbol);
+    if (sessionDate && chart.bars.at(-1)?.t?.slice(0, 10) !== sessionDate) {
+      throw new Error("Missing current session bar");
+    }
+    return chart;
+  };
   const evaluated = await mapPool(items, 4, (item) => evaluateWatchItem(item, config, getChart));
   const ok = evaluated.filter((r) => !r.error && r.buyAt != null);
   const bad = evaluated.filter((r) => r.error || r.buyAt == null);

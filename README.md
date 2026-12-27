@@ -2,9 +2,23 @@
 
 Generate stock and ETF recommendations from daily prices and Yahoo Finance headlines. The CLI never submits orders. Each installation uses its own credentials and recipients.
 
+## Daily reports
+
+The original repository targets **4:30 p.m. America/New_York** each weekday, including early-close days. GitHub Actions may start late. The agent checks the Alpaca trading calendar, skips holidays and excludes symbols missing that session’s daily bar. Calendar failures or no usable prices stop delivery. The schedule requires Alpaca keys, a private watchlist and both delivery channels. Forks must opt in with the Actions variable `ENABLE_DAILY_REPORT=true`. Use **calendar-test** to check calendar access without sending anything.
+
+## Reading the signals
+
+- **GO LONG** means the technical score reached +0.15. Entry is the estimated buy level.
+- **GO SHORT** means the score reached −0.15 or lower. Entry is the estimated short sale and the target is the cover price. Short losses can be unlimited.
+- **WAIT** means the score is between thresholds or opposing headline sentiment reached 0.30 in magnitude. Monitor the 20-session price range. A breakout alone does not trigger a trade.
+
+Strength is the absolute technical score times 100, rounded. The model weights RSI momentum at 35%, deviation from the 50-day average at 35% and MACD trend at 30%, then adjusts for volatility. SMA20 provides context. Keyword sentiment can veto a signal. Missing news leaves the chart in control.
+
+The illustrative stop sits 1.5 times the 14-session average true range from entry, below longs or above shorts. Risk/reward compares the estimated loss to the estimated gain, before fees, gaps and slippage. No orders are placed. These estimates are uncalibrated and do not guarantee returns.
+
 ## Manual GitHub Actions test
 
-This workflow runs only on demand on the main branch. There is no schedule. To use your own account, fork this repository, enable Actions in your fork and add your own secrets there. A downloaded ZIP can run the local commands below.
+Manual runs use the main branch and are independent of the daily schedule. To use your own account, fork this repository, enable Actions in your fork and add your own secrets there. A downloaded ZIP can run the local commands below.
 
 1. Open **Actions → Stock Recommendations Agent → Run workflow**. Select **main** and **preview**. The public log shows fictional examples only. You can also run `node manual.js preview` locally after installation.
 2. In **Settings → Secrets and variables → Actions → New repository secret**, create each of the five secrets below separately. Enter raw values without quotes. Never put credentials or tickers into workflow inputs.
