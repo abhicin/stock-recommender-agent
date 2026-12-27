@@ -1,0 +1,44 @@
+name: Stock Recommendations Agent
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Preview is offline. Sample sends fictional data. Live sends your watchlist."
+        type: choice
+        options: [preview, sample, live]
+        default: preview
+        required: true
+permissions:
+  contents: read
+jobs:
+  report:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Preview fictional report without secrets
+        if: inputs.mode == 'preview'
+        run: node manual.js preview
+      - name: Send email and Telegram
+        if: inputs.mode == 'sample' || inputs.mode == 'live'
+        env:
+          REPORT_MODE: ${{ inputs.mode }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp.gmail.com' }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STOCK_WATCHLIST: ${{ inputs.mode == 'live' && secrets.STOCK_WATCHLIST || '' }}
+          APCA_API_KEY_ID: ${{ inputs.mode == 'live' && secrets.APCA_API_KEY_ID || '' }}
+          APCA_API_SECRET_KEY: ${{ inputs.mode == 'live' && secrets.APCA_API_SECRET_KEY || '' }}
+        run: node manual.js "$REPORT_MODE" 2>/dev/null

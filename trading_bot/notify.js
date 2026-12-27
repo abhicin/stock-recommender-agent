@@ -51,7 +51,7 @@ export function compactReport(text) {
     .join("\n");
 }
 
-async function sendEmail(cfg, text) {
+export async function sendEmail(cfg, text, html) {
   const transport = nodemailer.createTransport({
     host: cfg.smtpHost,
     port: cfg.smtpPort,
@@ -64,6 +64,7 @@ async function sendEmail(cfg, text) {
     from: cfg.smtpUser,
     to: cfg.emailTo,
     subject,
+    html,
     text,
   });
 }

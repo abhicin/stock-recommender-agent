@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { sampleReport, render, sendTelegram } from "../trading_bot/manualReport.js";
+
+test("sample clearly labels both outputs and escapes untrusted headlines", () => {
+  const report = sampleReport();
+  report.rows[0].news = "<img src=x>";
+  const { html, telegram } = render(report);
+  assert.match(html, /SAMPLE/);
+  assert.match(html, /&lt;img/);
+  assert.match(telegram, /SAMPLE/);
+  assert.match(telegram, /GO SHORT/);
+  assert.doesNotMatch(telegram, /img/);
+});
+
+test("Telegram handles long messages and rejects provider errors", async () => {
+  const parts = [];
+  const message = "🚀".repeat(2500);
+  await sendTelegram("123:dummy", "456", message, async (_, options) => {
+    assert.equal(options.redirect, "error");
+    parts.push(JSON.parse(options.body).text);
+    return Response.json({ ok: true });
+  });
+  assert.equal(parts.length, 2);
+  assert.equal(parts.join(""), message);
+  await assert.rejects(sendTelegram("123:dummy", "456", "test", async () => Response.json({ ok: false })));
+});
+
+test("missing channel stops sample delivery without exposing private settings", () => {
+  const result = spawnSync(process.execPath, ["manual.js", "sample"], {
+    env: { STOCK_WATCHLIST: "private-symbol", SMTP_USER: "private-email" }, encoding: "utf8",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /No messages sent/);
+  assert.doesNotMatch(result.stdout + result.stderr, /private-/);
+});

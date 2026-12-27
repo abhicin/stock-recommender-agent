@@ -78,8 +78,8 @@ export function formatReport(rows, generatedAt = new Date()) {
   ].join("\n");
 }
 
-async function readWatchlist() {
-  const raw = await fs.readFile(watchlistPath, "utf8");
+async function readWatchlist(privateList) {
+  const raw = privateList ?? await fs.readFile(watchlistPath, "utf8");
   const parsed = JSON.parse(raw);
   const items = Array.isArray(parsed) ? parsed : parsed.items || [];
   const seen = new Set();
@@ -177,8 +177,8 @@ function errorLine(row) {
   return `- ${row.symbol} — no chart. ${row.error || "unknown error"}`;
 }
 
-export async function buildRecommendations() {
-  const items = await readWatchlist();
+export async function buildReport(privateList) {
+  const items = await readWatchlist(privateList);
   const config = defaultBotConfig();
   const getChart = chartProvider();
   const evaluated = await mapPool(items, 4, (item) => evaluateWatchItem(item, config, getChart));
@@ -190,8 +190,13 @@ export async function buildRecommendations() {
   if (bad.length) {
     text += `\nCould not price\n${bad.map(errorLine).join("\n")}\n`;
   }
-  await fs.mkdir(path.dirname(outputPath), { recursive: true });
   if (!ok.length) throw new Error("No priced symbols. Check the watchlist and data access.\n" + bad.map(errorLine).join("\n"));
+  return { rows: ok, skipped: bad.map(row => row.symbol), text };
+}
+
+export async function buildRecommendations() {
+  const { text } = await buildReport();
+  await fs.mkdir(path.dirname(outputPath), { recursive: true });
   await fs.writeFile(outputPath, text, "utf8");
   return text;
 }

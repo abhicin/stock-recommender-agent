@@ -2,6 +2,40 @@
 
 Generate stock and ETF recommendations from daily prices and Yahoo Finance headlines. The CLI never submits orders. Each installation uses its own credentials and recipients.
 
+## Manual GitHub Actions test
+
+This workflow runs only on demand on the main branch. There is no schedule. To use your own account, fork this repository, enable Actions in your fork and add your own secrets there. A downloaded ZIP can run the local commands below.
+
+1. Open **Actions → Stock Recommendations Agent → Run workflow**. Select **main** and **preview**. The public log shows fictional examples only. You can also run `node manual.js preview` locally after installation.
+2. In **Settings → Secrets and variables → Actions → New repository secret**, create each of the five secrets below separately. Enter raw values without quotes. Never put credentials or tickers into workflow inputs.
+3. Select **sample** and run once. This sends a fictional HTML email and short Telegram message. Check both destinations and spam. If either service fails, check its settings before retrying. A retry sends to both again.
+4. When ready, configure the private watchlist and choose **live** to send one real market report. No orders are submitted.
+
+| Secret | Value |
+| --- | --- |
+| SMTP_USER | Your Gmail address |
+| SMTP_PASS | Google app password for this app, created after enabling two-step verification |
+| NOTIFY_EMAIL_TO | Your receiving address |
+| TELEGRAM_BOT_TOKEN | Create your own bot with /newbot in [BotFather](https://t.me/BotFather) |
+| TELEGRAM_CHAT_ID | Numeric ID of your private chat with the bot |
+
+Open your new Telegram bot, press Start and send a message. To find your chat ID, run this in a private Bash terminal with curl and Python 3. The prompt hides the token. Match the username to your account. This assumes a new bot without a webhook.
+
+```bash
+read -rsp 'Bot token: ' TOKEN
+printf 'url = "https://api.telegram.org/bot%s/getUpdates"\n' "$TOKEN" | curl -fsS --config - | python3 -c 'import json,sys
+for item in json.load(sys.stdin)["result"]:
+    chat = item.get("message", {}).get("chat", {})
+    if chat.get("type") == "private": print(chat.get("username"), chat["id"])'
+unset TOKEN
+```
+
+For other mail providers set **SMTP_HOST** and **SMTP_PORT** as secrets. Defaults are smtp.gmail.com and 587. Use port 465 for implicit TLS.
+
+**Live only** — Add **STOCK_WATCHLIST** as one JSON secret such as `[{"symbol":"SPY","kind":"etf"},{"symbol":"AAPL","kind":"stock"}]`. Add **APCA_API_KEY_ID** and **APCA_API_SECRET_KEY** for Alpaca, or leave both unset to use Yahoo. The report step logs delivery status only and uploads no artifacts. Your symbols are sent to the market data and news providers and the report goes to the configured recipients. Only give repository write access to people you trust with workflow secrets.
+
+The local equivalent after setup is `node --env-file=.env manual.js sample` or `node --env-file=.env manual.js live`. Set SMTP_HOST explicitly locally. These commands require both channels. The original `npm run recommend` uses the local watchlist and supports email and SMS separately.
+
 ## 1. Install
 
 Each user supplies their own credentials. The public repository contains a blank [.env.example](.env.example) template. No shared API keys are provided.
