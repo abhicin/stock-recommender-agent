@@ -6,28 +6,56 @@ Get a US stock and ETF watchlist report plus market discoveries by email, Telegr
 
 1. [Fork this project](https://github.com/abhicin/stock-recommender-agent/fork) into your own GitHub account. Keep the default branch named **main**. In your fork open **Actions** and enable workflows if prompted.
 2. Choose **Stock Recommendations Agent → Run workflow → main → preview**. Open the completed run and expand **Preview fictional report**. This works without accounts, keys or installation. The preview uses fixed fictional data. The **Validate repository settings** step shows your effective screening settings.
-3. In **your fork**, go to **Settings → Secrets and variables → Actions**. Use **Variables → New repository variable** for non-sensitive settings. For example, set `DELIVERY_CHANNEL` to `email` if you only want Gmail. Leave the other variables unset for the default filters.
-4. Switch to **Secrets → New repository secret**. Add each secret separately. Forks do not inherit the original owner's secrets. Never enter private data into Variables, workflow inputs, committed files or issues.
+3. In **your fork**, open **Settings → Secrets and variables → Actions**. Use **Variables → New repository variable** for delivery preferences and **Secrets → New repository secret** for credentials and your watchlist. Follow [the setup table](#required-and-optional-settings) for your preferred channel.
+4. Run **sample** to test delivery with fictional data. Run **live** after adding your watchlist to receive a real report.
+5. To start automatic reports, add your Alpaca keys and set `ENABLE_DAILY_REPORT` to `true`. Review changes before syncing your fork because workflow code can access your secrets.
 
-| To use | Required repository secrets |
-| --- | --- |
-| Email | `SMTP_USER` (full Gmail address), `SMTP_PASS` ([Google app password](https://myaccount.google.com/apppasswords) with two-step verification), `NOTIFY_EMAIL_TO` |
-| Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` ([setup steps below](#manual-github-actions-test)) |
-| Live watchlist | `STOCK_WATCHLIST` containing a JSON array like the example below |
-| Discovery and automatic reports | `APCA_API_KEY_ID`, `APCA_API_SECRET_KEY` from your [Alpaca paper account](https://app.alpaca.markets/) |
+## Required and optional settings
+
+Choose one column for **scheduled reports in a fork**. Enter each setting separately. **Both is the default**. If you only want one channel, set `DELIVERY_CHANNEL` before testing. With `both` selected, missing credentials for either channel stop the report before it sends.
+
+| Setting | Where to add it | Gmail only | Telegram only | Both (default) |
+| --- | --- | --- | --- | --- |
+| `DELIVERY_CHANNEL` | Variables | Set to `email` | Set to `telegram` | Optional, defaults to `both` |
+| `ENABLE_DAILY_REPORT` | Variables | Set to `true` | Set to `true` | Set to `true` |
+| `APCA_API_KEY_ID` | Secrets | Required | Required | Required |
+| `APCA_API_SECRET_KEY` | Secrets | Required | Required | Required |
+| `STOCK_WATCHLIST` | Secrets | Required | Required | Required |
+| `SMTP_USER` | Secrets | Required | Unused | Required |
+| `SMTP_PASS` | Secrets | Required | Unused | Required |
+| `NOTIFY_EMAIL_TO` | Secrets | Required | Unused | Required |
+| `TELEGRAM_BOT_TOKEN` | Secrets | Unused | Required | Required |
+| `TELEGRAM_CHAT_ID` | Secrets | Unused | Required | Required |
+| `SMTP_HOST` | Secrets | Optional | Unused | Optional |
+| `SMTP_PORT` | Variables | Optional | Unused | Optional |
+| `ENABLE_MORNING`, `ENABLE_CLOSE`, `ENABLE_DISCOVERY` and screening filters | Variables | Optional | Optional | Optional |
+
+- **Gmail** — Set `SMTP_USER` to your full Gmail address and `NOTIFY_EMAIL_TO` to the recipient. Enable Google two-step verification and generate an [app password](https://myaccount.google.com/apppasswords) for `SMTP_PASS`. GitHub Actions defaults to `smtp.gmail.com` on port `587`.
+- **Telegram** — Create a bot with [BotFather](https://t.me/BotFather), save its token and [find your private chat ID](#manual-github-actions-test).
+- **Alpaca** — Generate both keys in your [Alpaca paper account](https://app.alpaca.markets/). Scheduled runs use the market calendar even when discovery is off.
+- **Watchlist** — Paste the entire JSON array into one `STOCK_WATCHLIST` secret. Forks do not inherit the original owner’s secrets. Keep credentials, recipients and watchlists out of Variables, workflow inputs, committed files and issues.
 
 ```json
 [{"symbol":"AAPL","kind":"stock"},{"symbol":"SPY","kind":"etf"}]
 ```
 
-5. Run **sample** to test your chosen delivery channels. Run **calendar-test** and **scan-test** for Alpaca checks without delivery. Run **live** for a real report. With no Alpaca credentials, manual live mode uses Yahoo for the watchlist only.
-6. When ready, create `ENABLE_DAILY_REPORT` with value `true`. Set it to `false` to pause scheduled messages. Manual runs still work. Review changes before syncing your fork because workflow code can access your secrets.
+### What can I test before scheduling?
+
+Manual runs work with scheduling off. Select a mode under **Actions → Stock Recommendations Agent → Run workflow**.
+
+| Mode | Required secrets | Delivery |
+| --- | --- | --- |
+| `preview` | None | Fictional report in the workflow log only |
+| `sample` | Only the selected channel credentials | Fictional report to the selected channels |
+| `email-test` | Only the three required email secrets | Fictional email regardless of `DELIVERY_CHANNEL` |
+| `calendar-test` or `scan-test` | Only the two Alpaca keys | No messages |
+| `live` | Watchlist and selected channel credentials. Add both Alpaca keys for market discovery or omit both for a Yahoo watchlist report. | One report to the selected channels |
 
 **Costs and limits.** The offline preview is free. Standard GitHub-hosted runners are free for public repositories under [GitHub’s billing rules](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Private repos have quotas. Public scheduled workflows may be disabled after 60 days of inactivity. Free provider accounts may suffice, subject to availability, market data entitlements, quotas and provider terms. No paid data plan or Twilio account is required for the preview. SMS is optional locally and may incur charges.
 
 ## Repository variables
 
-All settings below are optional. Use plain numbers without commas, currency signs, percent signs or ×. Enter `2` for a 1:2 ratio. Delete an override to restore its default. Changes apply on the next run. Screening settings apply to discovery, leaving personal watchlist signals unchanged.
+Each variable has a default. Set only the overrides you need. Forks must opt in to scheduling, and single-channel delivery requires a channel override. Use plain numbers without commas, currency signs, percent signs or ×. Enter `2` for a 1:2 ratio. Delete an override to restore its default. Changes apply on the next run. Screening settings apply to discovery, leaving personal watchlist signals unchanged.
 
 | Variable | Default | What it controls |
 | --- | --- | --- |
@@ -118,7 +146,7 @@ Manual runs use the main branch and are independent of the daily schedule. To us
 
 1. Open **Actions → Stock Recommendations Agent → Run workflow**. Select **main** and **preview**. The public log shows fictional examples only. You can also run `node manual.js preview` locally after installation.
 2. In **Settings → Secrets and variables → Actions → New repository secret**, create the secrets for your selected channels separately. Enter raw values without quotes. Never put credentials or tickers into workflow inputs.
-3. Select **sample** and run once. This sends a fictional report to your selected channels. Check both destinations and spam. If either service fails, check its settings before retrying. To retry just the fictional email, select **email-test**. This skips Telegram and market data. For SMTP 535, check that SMTP_USER is the full Gmail address and SMTP_PASS is a Google app password for that account.
+3. Select **sample** and run once. This sends a fictional report to your selected channels. Check your selected destinations and the email spam folder if applicable. If either service fails, check its settings before retrying. To retry just the fictional email, select **email-test**. This skips Telegram and market data. For SMTP 535, check that SMTP_USER is the full Gmail address and SMTP_PASS is a Google app password for that account.
 4. When ready, configure the private watchlist and choose **live** to send one real market report. No orders are submitted.
 
 | Secret | Value |
@@ -140,7 +168,7 @@ for item in json.load(sys.stdin)["result"]:
 unset TOKEN
 ```
 
-For other mail providers set **SMTP_HOST** and **SMTP_PORT** as secrets. Defaults are smtp.gmail.com and 587. Use port 465 for implicit TLS.
+For other mail providers set **SMTP_HOST** as a secret and **SMTP_PORT** as a variable. Defaults are smtp.gmail.com and 587. Use port 465 for implicit TLS.
 
 **Live only** — Add **STOCK_WATCHLIST** as one JSON secret such as `[{"symbol":"SPY","kind":"etf"},{"symbol":"AAPL","kind":"stock"}]`. Add **APCA_API_KEY_ID** and **APCA_API_SECRET_KEY** for Alpaca, or leave both unset to use Yahoo. The report step logs delivery status only and uploads no artifacts. Your symbols are sent to the market data and news providers and the report goes to the configured recipients. Only give repository write access to people you trust with workflow secrets.
 
