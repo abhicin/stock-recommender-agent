@@ -5,6 +5,7 @@ import { notifyConfig, emailReady, sendEmail, emailFailure } from "./trading_bot
 import { buildReport } from "./trading_bot/recommend.js";
 import { sampleReport, render, sendTelegram } from "./trading_bot/manualReport.js";
 
+import { annotate } from "./trading_bot/ai.js";
 import { track } from "./performance/tracker.js";
 
 async function run(mode) {
@@ -14,6 +15,17 @@ async function run(mode) {
   if (weekly && (!tracking || process.env.ENABLE_WEEKLY_REPORT !== "true")) return;
   if (weekly) mode = "weekly";
   const options = settings(process.env);
+  if (mode === "ai-test") {
+    const check = await annotate(sampleReport(),{...process.env,AI_MARKET_SENTIMENT:"false",AI_MAX_TICKERS:"1"});
+    if (!check.ai) return console.log("AI disabled. No request made.");
+    if (!check.ai.provider) {
+      console.log("AI check failed. Check the model, key, quota and JSON support.");
+      process.exitCode = 1;
+      return;
+    }
+    console.log("AI returned valid fictional ticker commentary. No notifications sent.");
+    return;
+  }
   if (mode === "config-test") {
     console.log("Valid screening settings", options);
     return;
@@ -61,7 +73,7 @@ async function run(mode) {
     return;
   }
   if (mode === "live" && !env.STOCK_WATCHLIST?.trim()) throw new Error();
-  const report = mode === "live" ? await buildReport(env.STOCK_WATCHLIST, sessionDate) : sampleReport();
+  let report = mode === "live" ? await buildReport(env.STOCK_WATCHLIST, sessionDate) : sampleReport();
   if (mode === "live" && env.APCA_API_KEY_ID && options.discovery) {
     const excluded = watchlistKeys(report);
     try {
@@ -74,10 +86,11 @@ async function run(mode) {
     const title = morning ? "Pre-market · prior session " : "After close · ";
     report.text = title + sessionDate + " | " + report.text;
   }
+  if (mode === "live") report = await annotate(report,env,sessionDate);
   const { html, telegram } = render(report);
   const issued = new Date();
   const jobs = new Map();
-  if (email) jobs.set("Email", sendEmail(cfg, report.discovery ? telegram : report.text, html));
+  if (email) jobs.set("Email", sendEmail(cfg, report.discovery || report.ai ? telegram : report.text, html));
   if (telegramEnabled) jobs.set("Telegram", sendTelegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, telegram));
   const results = await Promise.allSettled(jobs.values());
   if (tracking && results.some(result => result.status === "fulfilled")) {

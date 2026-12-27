@@ -50,10 +50,16 @@ function monitorRow(r) {
   };
 }
 
-export function render({ rows, skipped, text, discovery }) {
+export function render({ rows, skipped, text, discovery, ai }) {
   const title = text.split("\n")[0];
   const lines = [title];
   let html = '<div style="max-width:640px;font:16px/1.5 Arial;color:#163344"><h2>Stock &amp; ETF watchlist</h2><p>' + escape(title) + '</p>';
+  function commentary(message) {
+    lines.push("", message);
+    html += '<div style="padding:12px;background:#eef3fa;border-left:3px solid #356395">' +
+      escape(message).replaceAll("\n","<br>") + "</div>";
+  }
+  if (ai) commentary(ai.message);
   function section(label, group) {
     if (!group.length) return;
     lines.push("", label);
@@ -66,6 +72,8 @@ export function render({ rows, skipped, text, discovery }) {
         escape(header) + '</b><br>' + (detail ? escape(detail) + '<br>' : '') + escape(levels) + '</div><p><b>Why?</b> ' +
         escape(why + " " + r.chart) + '</p>' + escape(r.indicators) + '<br>' + escape(r.news) + '</div>';
       lines.push("", r.group ? marker + " " + header : header, ...(detail ? [detail] : []), levels, why + " " + r.chart, r.indicators + " · News " + r.tone);
+      if (r.ai) commentary("AI view · "+r.ai.sentiment+" · "+r.ai.reason+
+        (r.ai.risk ? "\nAI risk · "+r.ai.risk : ""));
     }
   }
   section("My watchlist · ETFs", rows.filter(r => r.kind === "etf"));

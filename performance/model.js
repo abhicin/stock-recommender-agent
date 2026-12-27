@@ -26,6 +26,8 @@ export function capture(records, report, now, env) {
       const plan = riskPlan(row);
       const {symbol,stance,indicators,tone,chartScore,kind,price} = row;
       records.push({symbol,stance,source,date,issued:now.toISOString(),kind,price,indicators,tone,
+        ...(report.ai?.provider && {aiProvider:report.ai.provider,aiModel:report.ai.model,
+          aiMarket:report.ai.market,aiSentiment:row.ai?.sentiment}),
         strength:Math.round(Math.abs(chartScore)*100), ...plan,...rules,
         status:plan ? "Pending" : "Invalid plan", ...(!plan && {end:date}), sessions:0, held:0});
       blocked.add(tickerKey(symbol));
@@ -97,6 +99,14 @@ export function summary(records, date) {
       lines.push(label+" · "+r.symbol+" "+pct(r.result));
     for (const group of [r=>r.source,r=>r.stance,r=>"Strength "+(r.strength<30?"<30":r.strength<60?"30–59":"60+")]) {
       for (const [label,list] of Object.entries(Object.groupBy(closed,group)))
+        lines.push(label+" ("+list.length+") · "+pct(mean(list,"result")));
+    }
+    const reviewed = closed.filter(r=>r.aiSentiment);
+    if (reviewed.length) {
+      lines.push("AI commentary · Same simulated signals, grouped by agreement");
+      for (const [label,list] of Object.entries(Object.groupBy(reviewed,r=>
+        ["neutral","mixed"].includes(r.aiSentiment) ? "Inconclusive" :
+        (r.stance==="GO LONG")===(r.aiSentiment==="bullish") ? "Aligned" : "Opposed")))
         lines.push(label+" ("+list.length+") · "+pct(mean(list,"result")));
     }
     for (const [symbol,list] of Object.entries(Object.groupBy(closed,r=>r.benchmark))) {

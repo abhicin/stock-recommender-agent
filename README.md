@@ -189,6 +189,33 @@ For example, to get a shorter evening report, set `ENABLE_MORNING=false`, `MAX_P
 
 The original repository targets **8:30 a.m. and 4:30 p.m. America/New_York** each weekday, including early-close days. GitHub Actions may start late. The agent checks the Alpaca trading calendar, skips holidays and excludes symbols missing that session’s daily bar. Calendar failures or no usable prices stop delivery. The schedule requires Alpaca keys, a private watchlist and the selected delivery credentials. Forks must opt in with the Actions variable `ENABLE_DAILY_REPORT=true`. Use **calendar-test** to check calendar access without sending anything.
 
+## Optional AI analysis and market sentiment
+
+**Off by default.** The [algorithm guide](https://github.com/abhicin/stock-recommender-agent/blob/main/docs/algorithm.pdf) explains the technical scores, keyword news filter, discovery rules, simulated results and optional AI layer. The original signals and risk levels stay the same with AI on or off.
+
+### Connect a model
+
+1. In your fork open **Settings → Secrets and variables → Actions**. Under **Variables**, choose `AI_PROVIDER` and set `AI_MODEL` to the exact chat model ID from your provider. For example, use `openai` with `gpt-4.1-mini` if that model is available on your account. The model must support system instructions and JSON text output.
+2. Under **Secrets**, save a restricted provider key as `AI_API_KEY`. Use a spending limit where available. Never commit this key. A chatbot subscription may exclude API access.
+3. Set `ENABLE_AI_ANALYSIS` to `true`. This enables AI on scheduled daily and manual live reports immediately. To test before scheduling, pause daily reports first. In **Actions → Stock Recommendations Agent** run `ai-test` for one potentially billable request with fictional ticker data. No notifications, market lookups or history writes occur in this test. When disabled it skips the request. Normal previews and sample deliveries stay offline from AI.
+4. For a provider change, disable AI first, replace the key and both provider settings together, then re-enable. The selected provider receives the configured key. Disable AI at any time by setting the flag to `false`.
+
+| Actions variable | Default | Behavior when enabled |
+| --- | --- | --- |
+| `ENABLE_AI_ANALYSIS` | false | Master switch. No AI calls or additional market sentiment lookups while off. |
+| `AI_PROVIDER` | gemini | Choose `gemini`, `openai`, `anthropic`, `groq`, `mistral`, `deepseek` or `openrouter`. Local CLI users can also choose `ollama` on 127.0.0.1 port 11434 without an API key. |
+| `AI_MODEL` | unset | Required when enabled. Use the provider's model ID, including any required namespace. |
+| `AI_MAX_TICKERS` | 10 | From 1 to 20 actionable watchlist and strong discovery symbols combined, ranked by absolute technical score |
+| `AI_MARKET_SENTIMENT` | true | Include market context from SPY, QQQ and IWM with at least two same-date observations |
+| `AI_NEWS_ANALYSIS` | true | Include available headline excerpts. Set false to omit them from AI input. The independent keyword filter still runs. |
+| `AI_RISK_ANALYSIS` | true | Request one risk per reviewed ticker |
+
+The report sends one combined model request when eligible data exists. It includes selected symbols (which may reveal watchlist membership), prices, indicators, optional headlines and enabled ETF return data. Check provider retention and market data terms before enabling. OpenRouter may route requests to other providers. The prompt excludes account credentials, recipients, private tracking history and watchlist configuration. Missing data, invalid settings or provider errors can reduce coverage or leave a rules-only report. AI text may be wrong. Verify it before use.
+
+Email and Telegram display AI commentary separately. With private tracking enabled, new records can store provider, model, ticker sentiment and market sentiment. Weekly results group reviewed closed trades by agreement. These groups describe the same signals and cannot establish an AI performance benefit.
+
+For the current **GitHub source checkout**, set the same environment variables in your shell, using a secret manager for the key. Run `node bin/stock-agent.js recommend AAPL MSFT` or `node bin/stock-agent.js scan`. In JavaScript use `render(await annotate(report))` with the exports from `./index.js`. The published npm v1.0.1 predates these features.
+
 ## Simulated performance tracking
 
 **Beta in GitHub v1.1.0.** Tracking runs through GitHub Actions. The npm CLI remains at v1.0.1. Simulation tests have passed. Validation across live market sessions is still pending.

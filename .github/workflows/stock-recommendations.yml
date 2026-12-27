@@ -12,7 +12,7 @@ on:
       mode:
         description: "Preview is offline. Sample sends both. Email-test sends only fictional email. Live sends your watchlist."
         type: choice
-        options: [preview, sample, email-test, calendar-test, scan-test, tracking-test, live]
+        options: [preview, sample, email-test, calendar-test, scan-test, tracking-test, ai-test, live]
         default: preview
         required: true
 permissions:
@@ -89,6 +89,14 @@ jobs:
           APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
           APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
         run: node performance/check.js
+      - name: Check AI with fictional data only
+        if: inputs.mode == 'ai-test'
+        env:
+          ENABLE_AI_ANALYSIS: ${{ vars.ENABLE_AI_ANALYSIS }}
+          AI_PROVIDER: ${{ vars.AI_PROVIDER }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_API_KEY: ${{ vars.ENABLE_AI_ANALYSIS == 'true' && secrets.AI_API_KEY || '' }}
+        run: node manual.js ai-test
       - name: Send report
         if: github.event_name == 'schedule' || inputs.mode == 'email-test' || inputs.mode == 'sample' || inputs.mode == 'live'
         env:
@@ -102,6 +110,14 @@ jobs:
           TRACK_DISCOVERY: ${{ vars.TRACK_DISCOVERY }}
           PERFORMANCE_REPO: ${{ vars.PERFORMANCE_REPO }}
           PERFORMANCE_TOKEN: ${{ github.event_name == 'schedule' && vars.ENABLE_PERFORMANCE_TRACKING == 'true' && secrets.PERFORMANCE_TOKEN || '' }}
+          ENABLE_AI_ANALYSIS: ${{ vars.ENABLE_AI_ANALYSIS }}
+          AI_PROVIDER: ${{ vars.AI_PROVIDER }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_MAX_TICKERS: ${{ vars.AI_MAX_TICKERS }}
+          AI_NEWS_ANALYSIS: ${{ vars.AI_NEWS_ANALYSIS }}
+          AI_RISK_ANALYSIS: ${{ vars.AI_RISK_ANALYSIS }}
+          AI_MARKET_SENTIMENT: ${{ vars.AI_MARKET_SENTIMENT }}
+          AI_API_KEY: ${{ vars.ENABLE_AI_ANALYSIS == 'true' && (inputs.mode == 'live' || (github.event_name == 'schedule' && github.event.schedule != '30 17 * * 5')) && secrets.AI_API_KEY || '' }}
           REPORT_MODE: ${{ inputs.mode || 'scheduled' }}
           SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp.gmail.com' }}
           SMTP_PORT: ${{ vars.SMTP_PORT || secrets.SMTP_PORT || '587' }}

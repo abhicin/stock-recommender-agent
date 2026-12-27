@@ -1,3 +1,4 @@
+export { annotate } from "./trading_bot/ai.js";
 import { buildReport } from "./trading_bot/recommend.js";
 import { discover, tickerKey } from "./trading_bot/discovery.js";
 export { render, sampleReport } from "./trading_bot/manualReport.js";

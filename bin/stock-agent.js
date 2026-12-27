@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
-import { recommend, render, sampleReport, scan, watchItems } from "../index.js";
+import { annotate, recommend, render, sampleReport, scan, watchItems } from "../index.js";
 import { notifyConfig, emailReady, sendEmail, emailFailure } from "../trading_bot/notify.js";
 import { sendTelegram } from "../trading_bot/manualReport.js";
 import { settings, SettingsError } from "../trading_bot/settings.js";
@@ -89,7 +89,9 @@ async function main() {
   if (command === "init") return init();
   const defaults = {};
   settings({}, defaults);
-  const allowed = new Set([...Object.keys(defaults), "APCA_API_KEY_ID", "APCA_API_SECRET_KEY",
+  const allowed = new Set([...Object.keys(defaults),
+    "ENABLE_AI_ANALYSIS", "AI_PROVIDER", "AI_MODEL", "AI_MAX_TICKERS", "AI_NEWS_ANALYSIS", "AI_RISK_ANALYSIS", "AI_MARKET_SENTIMENT",
+    "APCA_API_KEY_ID", "APCA_API_SECRET_KEY",
     "SMTP_USER", "SMTP_PASS", "SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "NOTIFY_EMAIL_TO",
     "NOTIFY_EMAIL_FROM", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "ALPACA_DATA_FEED"]);
   for (const [key,value] of Object.entries(local)) {
@@ -113,12 +115,13 @@ async function main() {
   const list = args.length ? args : env.STOCK_WATCHLIST ? JSON.parse(env.STOCK_WATCHLIST) : local.STOCK_WATCHLIST || [];
   if (command === "recommend") {
     if (!list.length) return fail("Run stock-agent init or supply symbols, e.g. stock-agent recommend AAPL.");
-    return console.log((await recommend(list)).text);
+    const result = await annotate(await recommend(list),env);
+    return console.log(result.ai ? render(result).telegram : result.text);
   }
   settings(env);
   if (!env.APCA_API_KEY_ID || !env.APCA_API_SECRET_KEY) return fail("Scan requires both Alpaca credentials.");
   const discovery = await scan(list);
-  console.log(render({rows:[], skipped:[], text:"US market scan", discovery}).telegram);
+  console.log(render(await annotate({rows:[], skipped:[], text:"US market scan", discovery},env)).telegram);
 }
 
 main().catch(error => fail(error instanceof SettingsError ? error.message :
