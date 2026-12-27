@@ -1,43 +1,81 @@
 # Stock Recommender Agent
 
-Get a US stock and ETF watchlist report plus market discoveries by email, Telegram or both. GitHub Actions runs it while your laptop is off. The reporting workflow never places trades.
+[![npm version](https://img.shields.io/npm/v/stock-recommender-agent)](https://www.npmjs.com/package/stock-recommender-agent)
+[![Monthly downloads](https://img.shields.io/npm/dm/stock-recommender-agent)](https://www.npmjs.com/package/stock-recommender-agent)
+[![MIT license](https://img.shields.io/badge/license-MIT-green)](https://github.com/abhicin/stock-recommender-agent/blob/main/LICENSE)
 
+Review US stocks and ETFs from your terminal or get scheduled reports by email and Telegram. The agent explains each signal using trend, momentum and news sentiment. Market discovery screens for unusual activity beyond your watchlist and excludes tickers you already follow.
 
-**For research and education only.** Signals are estimates, not investment advice. Delayed or incomplete data can affect results. You can lose money, including more than the initial investment when shorting. The npm package cannot submit orders.
+**For research and education only.** The npm package cannot place orders. Signals can be wrong and market data can be delayed. You can lose money, including more than your initial investment when shorting.
+
+## Try a sample report
+
+With **Node.js 22 or newer**, run the preview without an account or API keys. After npm downloads the package, the preview runs offline and sends no messages.
+
+```sh
+npx stock-recommender-agent preview
+```
+
+Here is an excerpt with fictional prices.
+
+```text
+DEMO · GO LONG · $102.00 · Strength 36/100
+Entry $100.00 · Target $108.00 · Stop $97.00 · Risk/reward 1:2.67
+The chart score is above the bullish threshold. Uptrend near support
+RSI(14) 61 · MACD 1.4 vs signal 1.1 · SMA20 $101 · SMA50 $99 · News bullish
+
+My watchlist · Stocks
+
+TEST · WAIT · $51.00 · Strength 4/100
+```
+
+DEMO’s planned entry risks $3 per share for a potential $8 gain. The ratio uses the $100 entry, so buying at the displayed $102 price would change the calculation. Strength measures the chart signal, not the probability of a profit. [Read the signal definitions](#reading-the-signals) or [look up an indicator](#indicator-glossary).
 
 ## Install the command line tool
 
-Use Node.js 22 or newer. Download the versioned .tgz from [GitHub Releases](https://github.com/abhicin/stock-recommender-agent/releases) into your current directory.
-
 ```sh
-npm install --global ./stock-recommender-agent-1.0.0.tgz
-stock-agent preview
+npm install --global stock-recommender-agent
 stock-agent init
 stock-agent recommend
-stock-agent recommend AAPL MSFT
-stock-agent scan
 ```
 
-After the package is published to npm, you can also use `npm install -g stock-recommender-agent` or run the offline preview with `npx stock-recommender-agent preview`. Check that the registry package links to this repository first.
+Both `stock-agent` and `stock-recommender-agent` run the same commands. For automated delivery, [set up GitHub Actions](#fork-and-try-it-for-free) without installing the CLI.
 
-- **preview** uses fictional data and needs no account. Both `stock-agent` and `stock-recommender-agent` invoke the same CLI.
-- **init** asks for stock and ETF symbols and optional credentials. It stores settings in `~/.stock-agent/config.json` outside the install folder. On Unix the file is owner-only (0600). The file is plaintext. Restrict Windows folder permissions and keep it out of shared folders, Git and backups accessible to others. Use `stock-agent config` to locate it. Edit the file directly to update settings. Setup never overwrites it.
-- **recommend** prints your watchlist or the supplied symbols. Use the setup wizard to classify ETFs. Without Alpaca credentials, the tool tries Yahoo Finance. **scan** needs Alpaca keys and excludes your configured watchlist. Neither command sends messages.
-- **test-email** and **test-telegram** each send one fictional report to the configured destination. See the [credentials guide](#required-and-optional-settings). Use the same variable names as JSON keys or environment variables. Shell variables override the settings file. The installed CLI ignores project .env files.
-- Installing the package does not create a scheduled job. For recurring reports, use the fork instructions below.
+| Command | What happens | What you need |
+| --- | --- | --- |
+| `stock-agent init` | Create your watchlist and enter optional credentials | Stock and ETF symbols, or accept the defaults |
+| `stock-agent config` | Print the settings file location | No credentials |
+| `stock-agent recommend AAPL MSFT` | Print a report for these symbols. Omit them to use your watchlist. | Internet access. Without Alpaca keys the agent tries Yahoo Finance. |
+| `stock-agent scan` | Print market discoveries outside your saved watchlist | Alpaca key ID and secret |
+| `stock-agent test-email` | Send a fictional report by email | Gmail address, app password and recipient |
+| `stock-agent test-telegram` | Send a fictional report to your chat | Telegram bot token and chat ID |
+
+### Keep your credentials private
+
+Use your own accounts. Skip any channels you do not use during setup. See [provider setup](#required-and-optional-settings) for Gmail app passwords, Telegram chat IDs and Alpaca keys.
+
+The CLI stores settings as plaintext in `~/.stock-agent/config.json` with owner-only permissions on Unix. On Windows, restrict access to your user account. Keep this file out of Git and shared backups. Setup preserves existing files, so edit the file directly to change your settings. Shell variables override matching JSON keys. The installed CLI ignores project `.env` files.
 
 ## JavaScript API
 
-Install the tarball locally without `--global`. In an ES module, use the following example. The library reads provider settings from the process environment only. It never reads the CLI credential file.
+Install the library in your project with `npm install stock-recommender-agent`. Save this offline example as `preview.mjs` and run `node preview.mjs`.
 
 ```js
-import { recommend, scan, sampleReport, render } from "stock-recommender-agent";
+import { sampleReport, render } from "stock-recommender-agent";
 
-console.log(render(sampleReport()).telegram); // Offline
+console.log(render(sampleReport()).telegram);
+```
+
+For live data, set `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` in your environment before running this ES module. The library does not read the CLI settings file. Passing the same list to `scan` excludes your watchlist from discovery.
+
+```js
+import { recommend, scan, render } from "stock-recommender-agent";
+
 const list = ["AAPL", { symbol: "SPY", kind: "etf" }];
 const report = await recommend(list); // Network access
 report.discovery = await scan(list); // Requires Alpaca keys
 const { html, telegram } = render(report);
+console.log(telegram);
 ```
 
 The library also exports `generateTechnicalSignal(bars, symbol)` for chronological daily bars with numeric `c` closing prices. Use at least 50 bars.

@@ -1,6 +1,6 @@
 {
   "name": "stock-recommender-agent",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "US stock and ETF watchlists, market discovery, and optional email and Telegram reports",
   "license": "MIT",
   "type": "module",

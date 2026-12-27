@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Added npm installation instructions, a fictional report, credential requirements and JavaScript examples. Reporting behavior is unchanged.
+
 ## 1.0.0
 
 - First packaged CLI and ES module API for stock and ETF reports.
