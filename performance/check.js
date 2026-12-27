@@ -5,12 +5,17 @@ import {easternDate,previousSession} from "../trading_bot/market/calendar.js";
 const env = process.env;
 let step = "daily schedule and performance variables";
 try {
-  const rules = policy(env);
+  policy(env);
   if (env.DAILY_ENABLED !== "true" || env.ENABLE_PERFORMANCE_TRACKING !== "true" ||
       env.ENABLE_WEEKLY_REPORT !== "true" ||
       (env.MORNING === "false" && env.CLOSE === "false") ||
       (env.TRACK_WATCHLIST === "false" && env.TRACK_DISCOVERY === "false")) throw Error();
   console.log("Daily schedule, tracking and weekly reporting enabled.");
+} catch {
+  console.log("::error::Check " + step);
+  process.exitCode = 1;
+}
+try {
   step = "PERFORMANCE_TOKEN secret";
   if (!env.PERFORMANCE_TOKEN) throw Error();
   step = "private repository access and history format";
@@ -32,6 +37,13 @@ try {
     if (!(await storage(env)).exists) throw Error();
     console.log("Empty history created and read back.");
   } else console.log("Existing history readable. No changes made.");
+} catch {
+  console.log("::error::Check " + step);
+  process.exitCode = 1;
+}
+try {
+  step = "benchmark and tracking settings";
+  const rules = policy(env);
   step = "Alpaca trading calendar";
   const now = new Date();
   const date = await previousSession(easternDate(now));
