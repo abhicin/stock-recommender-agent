@@ -8,13 +8,13 @@ export async function storage(env, request=fetch) {
   if (!owner || !/^[\w-]+$/.test(owner) || !/^[\w-]+$/.test(repo) || !env.PERFORMANCE_TOKEN) throw Error("storage");
   const root = "https://api.github.com/repos/"+owner+"/"+repo;
   const api = (path,body) => request(root+path,{...timeout(),
-    headers:{Authorization:"Bearer "+env.PERFORMANCE_TOKEN,"Content-Type":"application/json"},
+    headers:{Authorization:"Bearer "+env.PERFORMANCE_TOKEN.trim(),"Content-Type":"application/json"},
     ...(body && {method:"PUT",body:JSON.stringify(body)})});
   async function check() {
     const res = await api("");
     if (!res.ok) throw Error("repository");
     const meta = await res.json();
-    if (!meta.private || meta.visibility !== "private" || !meta.permissions?.push || meta.archived ||
+    if (!meta.private || meta.visibility !== "private" || meta.archived ||
         meta.full_name.toLowerCase() !== (owner+"/"+repo).toLowerCase()) throw Error("private access required");
   }
   await check();

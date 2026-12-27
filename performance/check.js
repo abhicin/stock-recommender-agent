@@ -14,7 +14,16 @@ try {
   step = "PERFORMANCE_TOKEN secret";
   if (!env.PERFORMANCE_TOKEN) throw Error();
   step = "private repository access and history format";
-  const store = await storage(env);
+  const store = await storage(env,async (url,options)=>{
+    const res = await fetch(url,options);
+    if (!res.ok && !(res.status===404 && options.method!=="PUT" && url.includes("/contents/"))) console.log("Storage "+(url.includes("/contents/") ? "file" : "repository")+" HTTP "+res.status);
+    if (res.ok && !url.includes("/contents/")) {
+      const meta = await res.clone().json();
+      if (!meta.private || meta.visibility !== "private") throw Error();
+      console.log("Private repository metadata verified.");
+    }
+    return res;
+  });
   console.log("Private repository access verified.");
   if (!store.exists) {
     step = "initializing empty history (Contents read and write required)";
