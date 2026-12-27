@@ -1,12 +1,74 @@
 # Stock Recommender Agent
 
-Generate stock and ETF recommendations from daily prices and Yahoo Finance headlines. The CLI never submits orders. Each installation uses its own credentials and recipients.
+Get a US stock and ETF watchlist report plus market discoveries by email, Telegram or both. GitHub Actions runs it while your laptop is off. The reporting workflow never places trades.
+
+## Fork and try it for free
+
+1. [Fork this project](https://github.com/abhicin/stock-recommender-agent/fork) into your own GitHub account. Keep the default branch named **main**. In your fork open **Actions** and enable workflows if prompted.
+2. Choose **Stock Recommendations Agent → Run workflow → main → preview**. Open the completed run and expand **Preview fictional report**. This works without accounts, keys or installation. The preview uses fixed fictional data. The **Validate repository settings** step shows your effective screening settings.
+3. In **your fork**, go to **Settings → Secrets and variables → Actions**. Use **Variables → New repository variable** for non-sensitive settings. For example, set `DELIVERY_CHANNEL` to `email` if you only want Gmail. Leave the other variables unset for the default filters.
+4. Switch to **Secrets → New repository secret**. Add each secret separately. Forks do not inherit the original owner's secrets. Never enter private data into Variables, workflow inputs, committed files or issues.
+
+| To use | Required repository secrets |
+| --- | --- |
+| Email | `SMTP_USER` (full Gmail address), `SMTP_PASS` ([Google app password](https://myaccount.google.com/apppasswords) with two-step verification), `NOTIFY_EMAIL_TO` |
+| Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` ([setup steps below](#manual-github-actions-test)) |
+| Live watchlist | `STOCK_WATCHLIST` containing a JSON array like the example below |
+| Discovery and automatic reports | `APCA_API_KEY_ID`, `APCA_API_SECRET_KEY` from your [Alpaca paper account](https://app.alpaca.markets/) |
+
+```json
+[{"symbol":"AAPL","kind":"stock"},{"symbol":"SPY","kind":"etf"}]
+```
+
+5. Run **sample** to test your chosen delivery channels. Run **calendar-test** and **scan-test** for Alpaca checks without delivery. Run **live** for a real report. With no Alpaca credentials, manual live mode uses Yahoo for the watchlist only.
+6. When ready, create `ENABLE_DAILY_REPORT` with value `true`. Set it to `false` to pause scheduled messages. Manual runs still work. Review changes before syncing your fork because workflow code can access your secrets.
+
+**Costs and limits.** The offline preview is free. Standard GitHub-hosted runners are free for public repositories under [GitHub’s billing rules](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Private repos have quotas. Public scheduled workflows may be disabled after 60 days of inactivity. Free provider accounts may suffice, subject to availability, market data entitlements, quotas and provider terms. No paid data plan or Twilio account is required for the preview. SMS is optional locally and may incur charges.
+
+## Repository variables
+
+All settings below are optional. Use plain numbers without commas, currency signs, percent signs or ×. Enter `2` for a 1:2 ratio. Delete an override to restore its default. Changes apply on the next run. Screening settings apply to discovery, leaving personal watchlist signals unchanged.
+
+| Variable | Default | What it controls |
+| --- | --- | --- |
+| `ENABLE_DAILY_REPORT` | false for forks, true upstream | Opt into scheduled reports |
+| `ENABLE_MORNING` | true | Set false to skip 8:30 a.m. Eastern |
+| `ENABLE_CLOSE` | true | Set false to skip 4:30 p.m. Eastern |
+| `DELIVERY_CHANNEL` | both | email, telegram or both |
+| `ENABLE_DISCOVERY` | true | Set false for watchlist-only live reports |
+| `MIN_STOCK_PRICE` | 1 | Latest close must exceed this USD amount |
+| `MIN_AVG_VOLUME` | 1000000 | Prior 20-day average shares must exceed this |
+| `MIN_RELATIVE_VOLUME` | 1.5 | Latest volume divided by that average must exceed this |
+| `MIN_DOLLAR_VOLUME` | 5000000 | Minimum latest close times volume in USD |
+| `MIN_RISK_REWARD` | 2 | Minimum estimated reward per dollar at risk for strong setups |
+| `EMERGING_RISK_REWARD` | 1.5 | Emerging minimum, at most the strong minimum. Both must be at least 0.01 |
+| `RSI_LOW` / `RSI_HIGH` | 30 / 70 | Short lower bound (0–50) and long upper bound (50–100) |
+| `LOW_PRICE_MAX` | 5 | Upper USD limit for low-priced stocks |
+| `BREAKOUT_DISTANCE_PCT` | 2 | Maximum percent below previous 20-session high (0–100) |
+| `UNUSUAL_VOLUME_MULTIPLE` | 5 | Flag volume at or above this multiple (minimum 0.01) |
+| `NEWS_LOOKBACK_HOURS` | 48 | Alpaca news window, whole hours 1–168 |
+| `MAX_PER_GROUP` | 5 | Strong results per strategy, integer 1–20 |
+| `MAX_WATCH_PER_GROUP` | 50 | Display limit for each monitoring list, integer 1–100 |
+| `SMTP_PORT` | 587 | Mail port, overrides the legacy port secret. Keep SMTP_HOST in Secrets |
+
+**Optional one-time setup** to make all 16 screening and channel defaults visible in the GitHub UI. From a local checkout with Node.js and the [GitHub CLI](https://cli.github.com/) installed, sign in with an account that can manage Actions variables. Replace OWNER/REPO with your fork.
+
+```sh
+gh auth login
+node init-variables.js OWNER/REPO
+```
+
+The command only creates missing variables. It leaves secrets, schedule switches and SMTP port untouched. You can skip it entirely and add individual overrides in GitHub.
+
+For example, to get a shorter evening report, set `ENABLE_MORNING=false`, `MAX_PER_GROUP=3` and `MAX_WATCH_PER_GROUP=10` as three separate variables. Exact run times live in the [workflow file](.github/workflows/stock-recommendations.yml) because GitHub cron does not accept repository variables. If changing the times, also update the matching schedule conditions and REPORT_SLOT.
 
 ## Daily reports
 
-The original repository targets **8:30 a.m. and 4:30 p.m. America/New_York** each weekday, including early-close days. GitHub Actions may start late. The agent checks the Alpaca trading calendar, skips holidays and excludes symbols missing that session’s daily bar. Calendar failures or no usable prices stop delivery. The schedule requires Alpaca keys, a private watchlist and both delivery channels. Forks must opt in with the Actions variable `ENABLE_DAILY_REPORT=true`. Use **calendar-test** to check calendar access without sending anything.
+The original repository targets **8:30 a.m. and 4:30 p.m. America/New_York** each weekday, including early-close days. GitHub Actions may start late. The agent checks the Alpaca trading calendar, skips holidays and excludes symbols missing that session’s daily bar. Calendar failures or no usable prices stop delivery. The schedule requires Alpaca keys, a private watchlist and the selected delivery credentials. Forks must opt in with the Actions variable `ENABLE_DAILY_REPORT=true`. Use **calendar-test** to check calendar access without sending anything.
 
 ## Market discovery
+
+The following describes the defaults. Reports include the provider’s security name, estimated instrument type, daily close and percentage change, chart direction and risk/reward when available. Fund and leverage labels are inferred from names and can be wrong. Unusual volume is flagged inline to avoid duplicate tickers. Up to ten additional unusual-volume monitoring candidates get headline checks. A nearby headline does not establish why volume changed.
 
 Morning reports use the previous trading session’s completed bars and refresh news at run time. These prices are not premarket quotes. Afternoon reports require the current session’s bar. Your watchlist uses IEX and Yahoo headlines. Scheduled and manual live reports with Alpaca credentials also scan for new ideas outside the watchlist, even when some watchlist symbols have no prices.
 
@@ -33,8 +95,8 @@ The illustrative stop sits 1.5 times the 14-session average true range from entr
 Manual runs use the main branch and are independent of the daily schedule. To use your own account, fork this repository, enable Actions in your fork and add your own secrets there. A downloaded ZIP can run the local commands below.
 
 1. Open **Actions → Stock Recommendations Agent → Run workflow**. Select **main** and **preview**. The public log shows fictional examples only. You can also run `node manual.js preview` locally after installation.
-2. In **Settings → Secrets and variables → Actions → New repository secret**, create each of the five secrets below separately. Enter raw values without quotes. Never put credentials or tickers into workflow inputs.
-3. Select **sample** and run once. This sends a fictional HTML email and short Telegram message. Check both destinations and spam. If either service fails, check its settings before retrying. To retry just the fictional email, select **email-test**. This skips Telegram and market data. For SMTP 535, check that SMTP_USER is the full Gmail address and SMTP_PASS is a Google app password for that account.
+2. In **Settings → Secrets and variables → Actions → New repository secret**, create the secrets for your selected channels separately. Enter raw values without quotes. Never put credentials or tickers into workflow inputs.
+3. Select **sample** and run once. This sends a fictional report to your selected channels. Check both destinations and spam. If either service fails, check its settings before retrying. To retry just the fictional email, select **email-test**. This skips Telegram and market data. For SMTP 535, check that SMTP_USER is the full Gmail address and SMTP_PASS is a Google app password for that account.
 4. When ready, configure the private watchlist and choose **live** to send one real market report. No orders are submitted.
 
 | Secret | Value |
@@ -60,9 +122,9 @@ For other mail providers set **SMTP_HOST** and **SMTP_PORT** as secrets. Default
 
 **Live only** — Add **STOCK_WATCHLIST** as one JSON secret such as `[{"symbol":"SPY","kind":"etf"},{"symbol":"AAPL","kind":"stock"}]`. Add **APCA_API_KEY_ID** and **APCA_API_SECRET_KEY** for Alpaca, or leave both unset to use Yahoo. The report step logs delivery status only and uploads no artifacts. Your symbols are sent to the market data and news providers and the report goes to the configured recipients. Only give repository write access to people you trust with workflow secrets.
 
-The local equivalent after setup is `node --env-file=.env manual.js sample` or `node --env-file=.env manual.js live`. Set SMTP_HOST explicitly locally. These commands require both channels. The original `npm run recommend` uses the local watchlist and supports email and SMS separately.
+The local equivalent after setup is `node --env-file=.env manual.js sample` or `node --env-file=.env manual.js live`. Set SMTP_HOST explicitly locally. Set DELIVERY_CHANNEL in .env to use a single channel. The original `npm run recommend` uses the local watchlist and supports email and SMS separately.
 
-## 1. Install
+## Optional local installation
 
 Each user supplies their own credentials. The public repository contains a blank [.env.example](.env.example) template. No shared API keys are provided.
 

@@ -1,5 +1,5 @@
 import { groups, tickerKey, watchlistKeys } from "./discovery.js";
-import { explain, legend } from "./insights.js";
+import { explain, legend, price } from "./insights.js";
 import { formatReport } from "./recommend.js";
 
 export function sampleReport() {
@@ -12,7 +12,7 @@ export function sampleReport() {
       chart: "Downtrend near resistance", news: "News: weaker outlook." },
   ];
   const discovery = {
-    watch: [{symbol:"EARLY", relative:2.5, emerging:true, reason:"No valid 1:2 risk/reward setup"}, {symbol:"DEMOX", relative:2.3, reason:"Neutral chart signal"}],
+    watch: [{symbol:"EARLY", name:"Example Financial Fund", type:"ETF/ETP", price:31, change:1.23, direction:"Bullish", reward:1.83, relative:2.5, emerging:true, reason:"No valid 1:2 risk/reward setup"}, {symbol:"DEMOX", name:"Example Industries", type:"Equity", price:12, change:-3, direction:"Neutral", unusual:true, relative:6.3, reason:"Neutral chart signal"}],
     summary: "Fictional scan · 1 selection",
     rows: [{ ...rows[0], symbol: "IDEA", group: groups[2], kind: "stock",
       chart: "Near the prior high", indicators: rows[0].indicators + " · Volume 1.8× average" }],
@@ -22,6 +22,20 @@ export function sampleReport() {
 
 function escape(value) {
   return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function context(r) {
+  if (!r.name) return "";
+  const change = Number.isFinite(r.change) ? (r.change >= 0 ? "+" : "") + r.change.toFixed(2) + "%" : "—";
+  return r.name + " · " + r.type + " · $" + price(r.price) + " · " + change + " · " + r.direction +
+    (Number.isFinite(r.reward) ? " · Risk/reward 1:" + r.reward.toFixed(2) : " · No active setup");
+}
+
+function monitorLine(r) {
+  const label = r.symbol + " (" + r.relative.toFixed(2) + "×)";
+  const alert = r.unusual ? "Unusual volume · " : "";
+  return alert + label + " " + context(r) +
+    (r.unusual ? " · " + (r.news ? "Recent coverage: " + r.news : "No confirmed catalyst") : "");
 }
 
 export function render({ rows, skipped, text, discovery }) {
@@ -34,11 +48,12 @@ export function render({ rows, skipped, text, discovery }) {
     html += '<h3 style="background:#163344;color:white;padding:8px">' + label + '</h3>';
     for (const r of group) {
       const { header, why, levels } = explain(r);
+      const detail = r.context ? (r.context.unusual ? "Unusual volume · " : "") + context(r.context) : "";
       const color = r.stance === "WAIT" ? "#fff4d6" : r.stance === "GO SHORT" ? "#ffeaea" : "#def5ec";
       html += '<div style="margin-bottom:18px"><div style="padding:8px;background:' + color + '"><b>' +
-        escape(header) + '</b><br>' + escape(levels) + '</div><p><b>Why?</b> ' +
+        escape(header) + '</b><br>' + (detail ? escape(detail) + '<br>' : '') + escape(levels) + '</div><p><b>Why?</b> ' +
         escape(why + " " + r.chart) + '</p>' + escape(r.indicators) + '<br>' + escape(r.news) + '</div>';
-      lines.push("", header, levels, why + " " + r.chart, r.indicators + " · News " + r.tone);
+      lines.push("", header, ...(detail ? [detail] : []), levels, why + " " + r.chart, r.indicators + " · News " + r.tone);
     }
   }
   section("My watchlist · ETFs", rows.filter(r => r.kind === "etf"));
@@ -74,19 +89,26 @@ export function render({ rows, skipped, text, discovery }) {
     for (const emerging of [true, false]) {
       if (!discovery.watch) break;
       const watch = discovery.watch.filter(r => Boolean(r.emerging) === emerging);
+      const cap = discovery.cfg?.watchLimit ?? 50;
       const heading = (emerging ? "Emerging Opportunities" : "Stocks to Watch") + " (" + watch.length + ")";
       const note = watch.length ? "Monitor only · volume vs 20-day average" +
-        (watch.length > 50 ? " · showing top 50 of " + watch.length : "") : "No qualifying tickers.";
+        (watch.length > cap ? " · showing top " + cap + " of " + watch.length : "") : "No qualifying tickers.";
       lines.push("", heading, note);
       html += "<h3>" + heading + "</h3><p>" + note + "</p>";
       const reasons = new Map();
-      for (const { symbol, relative, reason } of watch.slice(0, 50)) {
+      for (const item of watch.slice(0, cap)) {
+        const { reason } = item;
         if (!reasons.has(reason)) reasons.set(reason, []);
-        reasons.get(reason).push(symbol + " (" + relative.toFixed(2) + "×)");
+        reasons.get(reason).push(monitorLine(item));
       }
       for (const [reason, tickers] of reasons) {
-        lines.push("", reason, tickers.join(", "));
-        html += "<p><b>" + escape(reason) + "</b><br>" + escape(tickers.join(", ")) + "</p>";
+        const next = reason.startsWith("No valid") ? "Recheck when reward meets the minimum relative to risk." :
+          reason.startsWith("Neutral") ? "Watch for a chart score outside the neutral range." :
+          reason.startsWith("RSI") ? "Watch for RSI, MACD and the 20-day average to agree." :
+          reason === "Conflicting news" ? "Recheck after headline sentiment changes." : "";
+        const heading = reason + (next ? " · " + next : "");
+        lines.push("", heading, ...tickers);
+        html += "<p><b>" + escape(heading) + "</b><br>" + tickers.map(escape).join("<br>") + "</p>";
       }
     }
   }

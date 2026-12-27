@@ -1,9 +1,11 @@
+import { settings } from "./settings.js";
 import { setTimeout as pause } from "node:timers/promises";
 import { evaluateWatchItem } from "./recommend.js";
 import { riskPlan } from "./insights.js";
 import { easternDate } from "./market/calendar.js";
 
 export const groups = ["Bullish stocks", "Bearish stocks", "Breakout watch", "Low-priced stocks", "ETFs"];
+const defaults = settings();
 const day = 86400000;
 const base = "https://data.alpaca.markets";
 
@@ -23,35 +25,35 @@ export function eligible(asset, excluded) {
     !/\b(warrants?|rights|units|preferred|depositary shares each representing|exchange.traded notes?)\b/i.test(asset.name);
 }
 
-export function liquidity(bars, floor) {
+export function liquidity(bars, floor, cfg = defaults) {
   const last = bars.at(-1);
   if (bars.length < 50 || !(last.c > floor) ||
       !bars.every(b => [b.c,b.h,b.l,b.v].every(x => Number.isFinite(x) && x > 0))) return null;
   const prior = bars.slice(-21,-1);
   const average = prior.reduce((sum,b) => sum + b.v, 0) / 20;
   const relative = last.v / average;
-  if (average <= 1e6 || relative <= 1.5 || last.c * last.v < 5e6) return null;
+  if (average <= cfg.average || relative <= cfg.relative || last.c * last.v < cfg.turnover) return null;
   return relative;
 }
 
-export function screeningReason(row, minReward = 2) {
+export function screeningReason(row, minReward = defaults.reward, cfg = defaults) {
   const d = row.technical;
   const long = row.stance === "GO LONG";
   if (!d) return "Indicators unavailable";
   if (row.stance === "WAIT") return "Neutral chart signal";
-  if (!(riskPlan(row)?.reward >= minReward)) return "No valid 1:2 risk/reward setup";
-  if (long ? !(d.rsi14 > 50 && d.rsi14 <= 70 && d.macd > d.signal && row.price > d.sma20)
-           : !(d.rsi14 < 50 && d.rsi14 >= 30 && d.macd < d.signal && row.price < d.sma20)) return "RSI, MACD and trend do not all confirm";
+  if (!(riskPlan(row)?.reward >= minReward)) return "No valid 1:" + minReward + " risk/reward setup";
+  if (long ? !(d.rsi14 > 50 && d.rsi14 <= cfg.rsiHigh && d.macd > d.signal && row.price > d.sma20)
+           : !(d.rsi14 < 50 && d.rsi14 >= cfg.rsiLow && d.macd < d.signal && row.price < d.sma20)) return "RSI, MACD and trend do not all confirm";
   return null;
 }
 
-export function classify(row, bars) {
-  if (screeningReason(row)) return null;
+export function classify(row, bars, cfg = defaults) {
+  if (screeningReason(row, cfg.reward, cfg)) return null;
   const long = row.stance === "GO LONG";
   if (row.kind === "etf") return groups[4];
-  if (row.price <= 5) return groups[3];
+  if (row.price <= cfg.lowPrice) return groups[3];
   const high = Math.max(...bars.slice(-21,-1).map(b => b.h));
-  if (long && row.price >= 0.98 * high) return groups[2];
+  if (long && row.price >= (1 - cfg.breakout / 100) * high) return groups[2];
   return groups[long ? 0 : 1];
 }
 
@@ -80,8 +82,7 @@ function client(env, request) {
 
 export async function discover(excluded, date, env = process.env, request = fetch) {
   const { get, broker } = client(env, request);
-  const floor = Number(env.MIN_STOCK_PRICE || 1);
-  if (!Number.isFinite(floor) || floor < 0) throw new Error("Invalid price");
+  const cfg = settings(env);
   const now = Date.now();
   const deadline = now + 9 * 60000;
   if (!date) {
@@ -125,17 +126,24 @@ export async function discover(excluded, date, env = process.env, request = fetc
       const bars = series[asset.symbol] || [];
       if (bars.at(-1)?.t.slice(0,10) !== date || bars.length < 50) continue;
       covered++;
-      const relative = liquidity(bars, floor);
+      const relative = liquidity(bars, cfg.floor, cfg);
       if (!relative) continue;
       liquid++;
-      const kind = /\bETF\b|exchange.traded fund|SPDR.*trust|Invesco QQQ/i.test(asset.name) ? "etf" : "stock";
+      const name = String(asset.name || "").trim();
+      const product = /\b(ETF|ETP|ETN|Bitcoin|Ether|Ethereum|ProShares|Direxion)\b|exchange.traded|SPDR.*trust|Invesco QQQ|iShares.*trust/i.test(name);
+      const kind = product ? "etf" : "stock";
+      const type = product ? (/leveraged|inverse|ultra|\d[xX]\b/i.test(name) ? "Leveraged/inverse ETP" : "ETF/ETP") : "Equity";
       const item = {symbol:asset.symbol,kind};
       const chart = async () => ({ bars, price:bars.at(-1).c });
       const row = await evaluateWatchItem(item, undefined, chart, async () => []);
-      const result = { symbol:item.symbol, relative, reason:screeningReason(row),
-        emerging: Boolean(screeningReason(row)) && !screeningReason(row, 1.5) };
+      const reason = screeningReason(row, cfg.reward, cfg);
+      const result = { symbol:item.symbol, relative, reason, name, type, price:row.price,
+        change:100 * (row.price / bars.at(-2).c - 1), reward:riskPlan(row)?.reward,
+        direction:row.stance === "GO LONG" ? "Bullish" : row.stance === "GO SHORT" ? "Bearish" : "Neutral",
+        unusual:relative >= cfg.unusual,
+        emerging: Boolean(reason) && !screeningReason(row, cfg.emerging, cfg) };
       screened.push(result);
-      const group = classify(row,bars);
+      const group = classify(row,bars,cfg);
       if (group) candidates.push({result, group, item, chart, relative, strength:Math.abs(row.chartScore)});
     }
   }
@@ -144,7 +152,7 @@ export async function discover(excluded, date, env = process.env, request = fetc
   let newsErrors = 0;
   const news = async symbols => {
     try {
-      const data = await get("/v1beta1/news", {symbols, start:new Date(now - 2*day).toISOString(), limit:10, sort:"desc"});
+      const data = await get("/v1beta1/news", {symbols, start:new Date(now - cfg.days*day).toISOString(), limit:10, sort:"desc"});
       return data.news.map(n => ({title:n.headline, description:n.summary}));
     } catch { newsErrors++; return []; }
   };
@@ -153,22 +161,32 @@ export async function discover(excluded, date, env = process.env, request = fetc
   for (const candidate of candidates) {
     if (Date.now() > deadline) { newsErrors++; break; }
     const {group,item,chart,relative} = candidate;
-    if (rows.filter(r => r.group === group).length >= 5) {
-      candidate.result.reason = "Outside group top five";
+    if (rows.filter(r => r.group === group).length >= cfg.limit) {
+      candidate.result.reason = "Outside group top " + cfg.limit;
       continue;
     }
     const row = await evaluateWatchItem(item, undefined, chart, news);
+    candidate.result.checked = true;
+    candidate.result.news = row.news;
     if (row.stance === "WAIT" || row.tone === (row.stance === "GO LONG" ? "bearish" : "bullish")) {
       candidate.result.reason = "Conflicting news";
       continue;
     }
     candidate.result.reason = null;
     row.indicators += " · Volume " + relative.toFixed(2) + "× average";
-    rows.push({...row, group});
+    rows.push({...row, group, context:candidate.result});
+  }
+  // Cap extra news calls so a loose screen cannot consume the delivery window.
+  const alerts = screened.filter(r => r.reason && r.unusual && !r.checked)
+    .sort((a,b) => b.relative - a.relative).slice(0,10);
+  for (const alert of alerts) {
+    if (Date.now() > deadline) break;
+    const stories = await news(alert.symbol);
+    alert.news = stories[0]?.title?.slice(0,120);
   }
   const summary = params.feed.toUpperCase() + " · " + date + " · " + covered + "/" + assets.length +
     " with daily history · " + liquid + " passed liquidity · " + rows.length + " selections" +
     (failed ? " · incomplete batch coverage" : "") + (newsErrors ? " · incomplete news checks" : "");
   const watch = screened.filter(r => r.reason).sort((a,b) => b.relative - a.relative);
-  return {rows, summary, date, watch};
+  return {rows, summary, date, watch, cfg};
 }

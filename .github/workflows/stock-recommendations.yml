@@ -17,9 +17,30 @@ permissions:
   contents: read
 jobs:
   report:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || github.repository == 'abhicin/stock-recommender-agent' || vars.ENABLE_DAILY_REPORT == 'true')
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'schedule' || (vars.ENABLE_DAILY_REPORT == 'true' || (github.repository == 'abhicin/stock-recommender-agent' && vars.ENABLE_DAILY_REPORT == '')) &&
+      ((github.event.schedule == '30 8 * * 1-5' && vars.ENABLE_MORNING != 'false') ||
+      (github.event.schedule == '30 16 * * 1-5' && vars.ENABLE_CLOSE != 'false')))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      MIN_RISK_REWARD: ${{ vars.MIN_RISK_REWARD }}
+      EMERGING_RISK_REWARD: ${{ vars.EMERGING_RISK_REWARD }}
+      MIN_STOCK_PRICE: ${{ vars.MIN_STOCK_PRICE }}
+      MIN_AVG_VOLUME: ${{ vars.MIN_AVG_VOLUME }}
+      MIN_RELATIVE_VOLUME: ${{ vars.MIN_RELATIVE_VOLUME }}
+      MIN_DOLLAR_VOLUME: ${{ vars.MIN_DOLLAR_VOLUME }}
+      UNUSUAL_VOLUME_MULTIPLE: ${{ vars.UNUSUAL_VOLUME_MULTIPLE }}
+      LOW_PRICE_MAX: ${{ vars.LOW_PRICE_MAX }}
+      BREAKOUT_DISTANCE_PCT: ${{ vars.BREAKOUT_DISTANCE_PCT }}
+      RSI_LOW: ${{ vars.RSI_LOW }}
+      RSI_HIGH: ${{ vars.RSI_HIGH }}
+      MAX_PER_GROUP: ${{ vars.MAX_PER_GROUP }}
+      MAX_WATCH_PER_GROUP: ${{ vars.MAX_WATCH_PER_GROUP }}
+      NEWS_LOOKBACK_HOURS: ${{ vars.NEWS_LOOKBACK_HOURS }}
+      ENABLE_DISCOVERY: ${{ vars.ENABLE_DISCOVERY }}
+      DELIVERY_CHANNEL: ${{ vars.DELIVERY_CHANNEL }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,6 +50,8 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - name: Validate repository settings
+        run: node manual.js config-test
       - name: Preview fictional report without secrets
         if: inputs.mode == 'preview'
         run: node manual.js preview
@@ -43,16 +66,14 @@ jobs:
         env:
           APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
           APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
-          MIN_STOCK_PRICE: ${{ vars.MIN_STOCK_PRICE || '1' }}
         run: node manual.js scan-test 2>/dev/null
       - name: Send report
         if: github.event_name == 'schedule' || inputs.mode == 'email-test' || inputs.mode == 'sample' || inputs.mode == 'live'
         env:
           REPORT_SLOT: ${{ github.event.schedule == '30 8 * * 1-5' && 'morning' || 'close' }}
-          MIN_STOCK_PRICE: ${{ vars.MIN_STOCK_PRICE || '1' }}
           REPORT_MODE: ${{ inputs.mode || 'scheduled' }}
           SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp.gmail.com' }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || secrets.SMTP_PORT || '587' }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
