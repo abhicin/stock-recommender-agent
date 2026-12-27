@@ -5,6 +5,8 @@ on:
       timezone: America/New_York
     - cron: '30 16 * * 1-5'
       timezone: America/New_York
+    - cron: '30 17 * * 5'
+      timezone: America/New_York
   workflow_dispatch:
     inputs:
       mode:
@@ -21,7 +23,9 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'schedule' || (vars.ENABLE_DAILY_REPORT == 'true' || (github.repository == 'abhicin/stock-recommender-agent' && vars.ENABLE_DAILY_REPORT == '')) &&
       ((github.event.schedule == '30 8 * * 1-5' && vars.ENABLE_MORNING != 'false') ||
-      (github.event.schedule == '30 16 * * 1-5' && vars.ENABLE_CLOSE != 'false')))
+      (github.event.schedule == '30 16 * * 1-5' && vars.ENABLE_CLOSE != 'false') ||
+      (github.event.schedule == '30 17 * * 5' && vars.ENABLE_PERFORMANCE_TRACKING == 'true' && vars.ENABLE_WEEKLY_REPORT == 'true')))
+    concurrency: stock-report-delivery
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -70,7 +74,16 @@ jobs:
       - name: Send report
         if: github.event_name == 'schedule' || inputs.mode == 'email-test' || inputs.mode == 'sample' || inputs.mode == 'live'
         env:
-          REPORT_SLOT: ${{ github.event.schedule == '30 8 * * 1-5' && 'morning' || 'close' }}
+          REPORT_SLOT: ${{ github.event.schedule == '30 8 * * 1-5' && 'morning' || github.event.schedule == '30 17 * * 5' && 'weekly' || 'close' }}
+          ENABLE_PERFORMANCE_TRACKING: ${{ vars.ENABLE_PERFORMANCE_TRACKING }}
+          ENABLE_WEEKLY_REPORT: ${{ vars.ENABLE_WEEKLY_REPORT }}
+          MAX_HOLDING_DAYS: ${{ vars.MAX_HOLDING_DAYS }}
+          ENTRY_EXPIRY_DAYS: ${{ vars.ENTRY_EXPIRY_DAYS }}
+          BENCHMARK_SYMBOL: ${{ vars.BENCHMARK_SYMBOL }}
+          TRACK_WATCHLIST: ${{ vars.TRACK_WATCHLIST }}
+          TRACK_DISCOVERY: ${{ vars.TRACK_DISCOVERY }}
+          PERFORMANCE_REPO: ${{ vars.PERFORMANCE_REPO }}
+          PERFORMANCE_TOKEN: ${{ github.event_name == 'schedule' && vars.ENABLE_PERFORMANCE_TRACKING == 'true' && secrets.PERFORMANCE_TOKEN || '' }}
           REPORT_MODE: ${{ inputs.mode || 'scheduled' }}
           SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp.gmail.com' }}
           SMTP_PORT: ${{ vars.SMTP_PORT || secrets.SMTP_PORT || '587' }}

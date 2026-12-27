@@ -2,7 +2,7 @@ export function easternDate(now) {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" }).format(now);
 }
 
-async function calendar(start, date, env, request) {
+export async function calendar(start, date, env, request) {
   const key = env.APCA_API_KEY_ID?.trim();
   const secret = env.APCA_API_SECRET_KEY?.trim();
   if (!key || !secret) throw new Error("Missing calendar credentials");

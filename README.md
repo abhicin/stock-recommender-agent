@@ -189,6 +189,49 @@ For example, to get a shorter evening report, set `ENABLE_MORNING=false`, `MAX_P
 
 The original repository targets **8:30 a.m. and 4:30 p.m. America/New_York** each weekday, including early-close days. GitHub Actions may start late. The agent checks the Alpaca trading calendar, skips holidays and excludes symbols missing that session’s daily bar. Calendar failures or no usable prices stop delivery. The schedule requires Alpaca keys, a private watchlist and the selected delivery credentials. Forks must opt in with the Actions variable `ENABLE_DAILY_REPORT=true`. Use **calendar-test** to check calendar access without sending anything.
 
+## Simulated performance tracking
+
+This optional GitHub Actions feature follows scheduled reports accepted by at least one notification service. It places no orders. Manual runs, CLI reports and test messages never enter the history. Tracking starts with the next successfully delivered scheduled report after setup. There is no backfill of old recommendations.
+
+### Set up private storage
+
+Use a personal GitHub account that owns the reporting repository. Keep daily reports enabled and configure Alpaca and delivery first. On a Mac with [GitHub CLI](https://cli.github.com/) installed, sign in with `gh auth login`. From a current checkout of your own repository, review and run [the setup script](https://github.com/abhicin/stock-recommender-agent/blob/main/performance/setup.sh).
+
+```sh
+bash performance/setup.sh
+```
+
+The script creates or verifies a private **stock-recommender-data** repository under your GitHub login. When prompted, create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Only select repositories** limited to that repository and **Contents → Read and write**. Paste it at the hidden terminal prompt. Renew before expiration. Never put this token in a variable, command argument, commit or chat.
+
+For manual setup create the private repository with an initial README, save the token as the reporting repository's Actions **secret** `PERFORMANCE_TOKEN`, then set both enable flags below to `true`. Keep storage private permanently. The workflow checks repository visibility before reading and writing. People able to modify the scheduled workflow could access its secrets. Review changes before syncing a fork.
+
+| Actions variable | Default | Effect |
+| --- | --- | --- |
+| `ENABLE_PERFORMANCE_TRACKING` | false | Record and update simulated recommendations |
+| `ENABLE_WEEKLY_REPORT` | false | With tracking and daily reports enabled, send a separate Friday summary at 5:30 p.m. New York time, including market holidays |
+| `PERFORMANCE_REPO` | stock-recommender-data | Private repository name under the same owner |
+| `ENTRY_EXPIRY_DAYS` | 3 | Eligible trading sessions to enter, 1–60 |
+| `MAX_HOLDING_DAYS` | 10 | Sessions including entry through the timed close, 1–60 |
+| `BENCHMARK_SYMBOL` | SPY | Long benchmark fixed at capture |
+| `TRACK_WATCHLIST` | true | Capture new watchlist signals |
+| `TRACK_DISCOVERY` | true | Capture new strong discoveries |
+
+After the first scheduled delivery look for **performance.json** in the private repository. If tracking fails, check the Actions run, token expiration and Alpaca access. Daily delivery runs first. A failed storage write can lose that run's new signals. A failed market request leaves prior outcomes for a later retry. The weekly report uses the usual delivery channels. Successful channels are marked individually to reduce duplicate sends on same-day retries.
+
+### Reading weekly results
+
+- Track GO LONG and GO SHORT only. Keep one pending or active record per ticker and at most one new record per ticker per Eastern date. The first eligible signal wins. Existing records retain their original rules. Invalid plans are counted separately.
+- After a session closes, evaluate Alpaca SIP five-minute regular-session bars beginning at or after report generation. Pre-market signals can enter that day. After-close signals start next session. The first eligible session counts toward expiry. A limit touch fills at entry or a better opening price. A gap through the stop before entry skips the signal. After entry, gaps exit at the bar open.
+- If both exits are possible in one bar, or the target may have preceded an intrabar entry, mark the result ambiguous. Missing symbol sessions are unresolved. Individual bar gaps may go undetected. Raw prices can be distorted by splits. Timed exits use the final available regular-session close.
+- New signals, entries and exits count events since Monday, including exits from older signals. Pending and active counts are snapshots. Win rate divides profitable closes by all priced closes, including timed exits. Returns are equal-weight gross percentages on entry price, reversed for shorts. The benchmark uses the entry bar open and exit bar close (open for gap exits) for matched records only. This approximates the holding interval.
+- No commissions, slippage, dividends, borrow fees, margin constraints or liquidity limits are modeled. Results are simulations. They do not measure portfolio returns or guarantee future performance.
+
+To export privately, run the following outside shared logs from the checkout with GitHub CLI authenticated. Replace OWNER with your login. Keep the resulting CSV private.
+
+```sh
+(umask 077 && node performance/export.js OWNER/stock-recommender-data > "$HOME/stock-performance.csv")
+```
+
 ## Market discovery
 
 The following describes the defaults. Reports include the provider’s security name, estimated instrument type, daily close and percentage change, chart direction and risk/reward when available. Fund and leverage labels are inferred from names and can be wrong. Unusual volume is flagged inline to avoid duplicate tickers. Up to ten additional unusual-volume monitoring candidates get headline checks. A nearby headline does not establish why volume changed.
