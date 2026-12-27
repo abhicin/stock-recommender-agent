@@ -31,11 +31,23 @@ function context(r) {
     (Number.isFinite(r.reward) ? " · Risk/reward 1:" + r.reward.toFixed(2) : " · No active setup");
 }
 
-function monitorLine(r) {
-  const label = r.symbol + " (" + r.relative.toFixed(2) + "×)";
-  const alert = r.unusual ? "Unusual volume · " : "";
-  return alert + label + " " + context(r) +
-    (r.unusual ? " · " + (r.news ? "Recent coverage: " + r.news : "No confirmed catalyst") : "");
+function signalStyle(signal) {
+  if (signal === "Bullish" || signal === "GO LONG") return { color: "#def5ec", marker: "🟢" };
+  if (signal === "Bearish" || signal === "GO SHORT") return { color: "#ffeaea", marker: "🔴" };
+  return { color: "#fff4d6", marker: "🟡" };
+}
+
+function monitorRow(r) {
+  const { color, marker } = signalStyle(r.direction);
+  const label = r.symbol + " (" + r.relative.toFixed(2) + "×)" + (r.unusual ? " · Unusual volume" : "");
+  const detail = context(r);
+  const news = r.unusual ? (r.news ? "Recent coverage: " + r.news : "No confirmed catalyst") : "";
+  return {
+    text: [marker + " " + label, detail, news].filter(Boolean).join("\n"),
+    html: '<div style="margin-bottom:8px;padding:10px 12px;background:' + color + ';color:#163344">' +
+      '<b>' + escape(label) + '</b><br>' + escape(detail) +
+      (news ? '<br><small>' + escape(news) + '</small>' : '') + '</div>',
+  };
 }
 
 export function render({ rows, skipped, text, discovery }) {
@@ -49,11 +61,11 @@ export function render({ rows, skipped, text, discovery }) {
     for (const r of group) {
       const { header, why, levels } = explain(r);
       const detail = r.context ? (r.context.unusual ? "Unusual volume · " : "") + context(r.context) : "";
-      const color = r.stance === "WAIT" ? "#fff4d6" : r.stance === "GO SHORT" ? "#ffeaea" : "#def5ec";
+      const { color, marker } = signalStyle(r.stance);
       html += '<div style="margin-bottom:18px"><div style="padding:8px;background:' + color + '"><b>' +
         escape(header) + '</b><br>' + (detail ? escape(detail) + '<br>' : '') + escape(levels) + '</div><p><b>Why?</b> ' +
         escape(why + " " + r.chart) + '</p>' + escape(r.indicators) + '<br>' + escape(r.news) + '</div>';
-      lines.push("", header, ...(detail ? [detail] : []), levels, why + " " + r.chart, r.indicators + " · News " + r.tone);
+      lines.push("", r.group ? marker + " " + header : header, ...(detail ? [detail] : []), levels, why + " " + r.chart, r.indicators + " · News " + r.tone);
     }
   }
   section("My watchlist · ETFs", rows.filter(r => r.kind === "etf"));
@@ -72,7 +84,7 @@ export function render({ rows, skipped, text, discovery }) {
       return true;
     };
     const selected = discovery.rows.filter(unique);
-    const summary = discovery.summary.replace(/\d+ selections?\b/, selected.length + " selections");
+    const summary = discovery.summary.replace(/\d+ selections?\b/, selected.length + (selected.length === 1 ? " selection" : " selections"));
     discovery = { ...discovery, summary, rows: selected, watch: discovery.watch?.filter(unique) };
     lines.push("", "Market discovery", discovery.summary);
     html += "<h2>Market discovery</h2><p>" + escape(discovery.summary) + "</p>";
@@ -99,7 +111,7 @@ export function render({ rows, skipped, text, discovery }) {
       for (const item of watch.slice(0, cap)) {
         const { reason } = item;
         if (!reasons.has(reason)) reasons.set(reason, []);
-        reasons.get(reason).push(monitorLine(item));
+        reasons.get(reason).push(monitorRow(item));
       }
       for (const [reason, tickers] of reasons) {
         const next = reason.startsWith("No valid") ? "Recheck when reward meets the minimum relative to risk." :
@@ -107,8 +119,8 @@ export function render({ rows, skipped, text, discovery }) {
           reason.startsWith("RSI") ? "Compare RSI with 50, MACD with its signal line and the closing price with SMA20." :
           reason === "Conflicting news" ? "Recheck after headline sentiment changes." : "";
         const heading = reason + (next ? " · " + next : "");
-        lines.push("", heading, ...tickers);
-        html += "<p><b>" + escape(heading) + "</b><br>" + tickers.map(escape).join("<br>") + "</p>";
+        lines.push("", heading, ...tickers.map(t => t.text));
+        html += "<p><b>" + escape(heading) + "</b></p>" + tickers.map(t => t.html).join("");
       }
     }
   }

@@ -41,7 +41,7 @@ test("both outputs include monitoring details, unusual activity and escaped head
   const {html,telegram} = render(report);
   for (const body of [html, telegram]) {
     assert.match(body,/Example Financial Fund .*ETF\/ETP .*\+1.23% .*Bullish .*1:1.83/);
-    assert.match(body,/Unusual volume .*DEMOX/);
+    assert.match(body,/DEMOX .*Unusual volume/);
   }
   assert.doesNotMatch(html,/<img/);
 });

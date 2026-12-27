@@ -50,3 +50,15 @@ test("Telegram keeps the indicator glossary together after a long report", async
     assert.ok(parts.at(-1).includes(term), term);
   }
 });
+
+test("discovery colors each row by signal, independent of daily price movement", () => {
+  const report = sampleReport();
+  report.discovery.watch.push({ ...report.discovery.watch[0], symbol:"DOWN", direction:"Bearish", change:3 });
+  const { html, telegram } = render(report);
+  for (const [symbol, background, marker] of [
+    ["IDEA","#def5ec","🟢"], ["EARLY","#def5ec","🟢"], ["DOWN","#ffeaea","🔴"], ["DEMOX","#fff4d6","🟡"],
+  ]) {
+    assert.match(html, new RegExp("background:" + background + '[^>]*><b>' + symbol));
+    assert.ok(telegram.includes(marker + " " + symbol));
+  }
+});
