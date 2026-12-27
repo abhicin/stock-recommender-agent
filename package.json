@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "setup": "node setup.js",
+    "preview": "node recommend.js --preview",
     "test": "node --test",
     "recommend": "node recommend.js"
   },

@@ -2,7 +2,7 @@
  * Deliver a recommendation list by email (SMTP) or text (Twilio).
  * Either channel is enough. Both send when both are filled in.
  * The phone gets the same two sections with the chart note and headline removed
- * so the message stays within one text.
+ * to shorten the message. Carrier segmentation may apply.
  */
 
 import axios from "axios";
@@ -39,7 +39,7 @@ export function compactReport(text) {
       const trimmed = line.trim();
       if (!trimmed) return false;
       if (trimmed.startsWith("Recommendations")) return true;
-      if (trimmed === "ETF" || trimmed === "Stocks") return true;
+      if (trimmed === "ETF" || trimmed === "Stocks" || trimmed === "Could not price") return true;
       if (trimmed.startsWith("- ")) return true;
       return false;
     })
@@ -55,6 +55,7 @@ async function sendEmail(cfg, text) {
   const transport = nodemailer.createTransport({
     host: cfg.smtpHost,
     port: cfg.smtpPort,
+    requireTLS: true,
     secure: cfg.smtpSecure || cfg.smtpPort === 465,
     auth: { user: cfg.smtpUser, pass: cfg.smtpPass },
   });
@@ -73,7 +74,7 @@ async function sendSms(cfg, text) {
   await axios.post(
     url,
     new URLSearchParams({ To: cfg.phoneTo, From: cfg.twilioFrom, Body: body }),
-    { auth: { username: cfg.twilioSid, password: cfg.twilioToken }, timeout: 20000 },
+    { auth: { username: cfg.twilioSid, password: cfg.twilioToken }, maxRedirects: 0, timeout: 20000 },
   );
 }
 

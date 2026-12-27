@@ -12,7 +12,8 @@ import { defaultBotConfig } from "./config.js";
 import { generateTechnicalSignal } from "./signals/technical.js";
 import { keywordSentiment } from "./signals/news.js";
 import { chartLevels, entryTargets } from "./signals/levels.js";
-import { fetchYahooChart, fetchYahooHeadlines } from "./market/yahoo.js";
+import { chartProvider } from "./market/alpaca.js";
+import { fetchYahooHeadlines } from "./market/yahoo.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const watchlistPath = path.join(root, "data", "stock_watchlist.json");
@@ -106,12 +107,12 @@ async function mapPool(items, limit, fn) {
   return results;
 }
 
-export async function evaluateWatchItem(item, config = defaultBotConfig()) {
+export async function evaluateWatchItem(item, config = defaultBotConfig(), getChart = chartProvider()) {
   const symbol = item.symbol;
   let chart;
   let headlines = [];
   try {
-    chart = await fetchYahooChart(symbol);
+    chart = await getChart(symbol);
   } catch (err) {
     return {
       symbol,
@@ -179,7 +180,8 @@ function errorLine(row) {
 export async function buildRecommendations() {
   const items = await readWatchlist();
   const config = defaultBotConfig();
-  const evaluated = await mapPool(items, 4, (item) => evaluateWatchItem(item, config));
+  const getChart = chartProvider();
+  const evaluated = await mapPool(items, 4, (item) => evaluateWatchItem(item, config, getChart));
   const ok = evaluated.filter((r) => !r.error && r.buyAt != null);
   const bad = evaluated.filter((r) => r.error || r.buyAt == null);
   ok.sort((a, b) => Math.abs(b.score) - Math.abs(a.score));
@@ -189,6 +191,7 @@ export async function buildRecommendations() {
     text += `\nCould not price\n${bad.map(errorLine).join("\n")}\n`;
   }
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
+  if (!ok.length) throw new Error("No priced symbols. Check the watchlist and data access.\n" + bad.map(errorLine).join("\n"));
   await fs.writeFile(outputPath, text, "utf8");
   return text;
 }

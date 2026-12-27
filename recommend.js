@@ -28,8 +28,10 @@ function everyMinutes(argv) {
 async function once() {
   const text = await buildRecommendations();
   console.log(text);
+  if (process.argv.includes("--preview")) return;
   const delivery = await sendReport(text);
   console.error(delivery.summary);
+  if (delivery.problems.length) process.exitCode = 1;
 }
 
 const minutes = everyMinutes(process.argv.slice(2));
@@ -47,5 +49,5 @@ if (minutes > 0) {
     `Repeating every ${minutes} min while this Mac stays awake. Sleep pauses the run.`,
   );
 } else {
-  await once();
+  await once().catch(err => { console.error(err.message); process.exitCode = 1; });
 }
