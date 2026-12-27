@@ -12,6 +12,23 @@ Get a US stock and ETF watchlist report plus market discoveries by email, Telegr
 
 ## Required and optional settings
 
+### Mandatory, optional and feature-dependent settings
+
+No credentials are mandatory for the offline `preview`. For live reports, use the following checklist.
+
+| Category | Settings | When you need them |
+| --- | --- | --- |
+| **Mandatory for every live report** | `STOCK_WATCHLIST` and credentials for the selected delivery channel(s) | Manual `live` and scheduled reports |
+| **Optional** | `ENABLE_MORNING`, `ENABLE_CLOSE`, `ENABLE_DISCOVERY` and all screening thresholds | Set these only to [override the defaults](#repository-variables). Deleting an override restores its default. |
+| **Feature-dependent — automatic reports** | `ENABLE_DAILY_REPORT=true` | Required to enable scheduling in a fork. The original repository defaults to enabled. |
+| **Feature-dependent — Alpaca** | `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` | Required for scheduled reports, discovery and Alpaca tests. Optional as a pair for manual watchlist-only reports. |
+| **Feature-dependent — single channel** | `DELIVERY_CHANNEL` | Required to choose just `email` or `telegram`. Omit for `both`. |
+| **Feature-dependent — email** | `SMTP_USER`, `SMTP_PASS`, `NOTIFY_EMAIL_TO` | Required for `email`, `both` and `email-test`. |
+| **Feature-dependent — Telegram** | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Required for Telegram delivery, including the default `both` mode. |
+| **Feature-dependent — custom mail server** | `SMTP_HOST` and `SMTP_PORT` | Optional for Gmail. Override each value that differs from your provider’s settings. |
+
+### Gmail, Telegram or both
+
 Choose one column for **scheduled reports in a fork**. Enter each setting separately. **Both is the default**. If you only want one channel, set `DELIVERY_CHANNEL` before testing. With `both` selected, missing credentials for either channel stop the report before it sends.
 
 | Setting | Where to add it | Gmail only | Telegram only | Both (default) |
