@@ -73,8 +73,8 @@ BOT_TZ_OFFSET_HOURS=0          # shift local->ET for market-hours heuristic
 Alpaca creds are the same ones the dashboard already uses:
 
 ```
-ALPACA_API_KEY_ID=...
-ALPACA_API_SECRET_KEY=...
+APCA_API_KEY_ID=
+APCA_API_SECRET_KEY=
 ALPACA_PAPER=true              # set to "false" for live trading
 ```
 
