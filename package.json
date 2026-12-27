@@ -1,5 +1,5 @@
 {
-  "name": "stock-agent",
+  "name": "stock-recommender-agent",
   "private": true,
   "type": "module",
   "scripts": {

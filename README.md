@@ -1,4 +1,4 @@
-# Stock Agent
+# Stock Recommender Agent
 
 Generate stock and ETF recommendations from daily prices and Yahoo Finance headlines. The CLI never submits orders. Each installation uses its own credentials and recipients.
 

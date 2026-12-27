@@ -1,6 +1,6 @@
 /**
  * Ticker universe manager — JS port of ticker_universe.py, adapted for the
- * stock_agent dashboard. Resolves the set of symbols the bot should consider
+ * stock-recommender-agent dashboard. Resolves the set of symbols the bot should consider
  * for a given run. Modes:
  *
  *   - `watchlist` : current contents of data/stock_watchlist.json
