@@ -2,6 +2,46 @@
 
 Get a US stock and ETF watchlist report plus market discoveries by email, Telegram or both. GitHub Actions runs it while your laptop is off. The reporting workflow never places trades.
 
+
+**For research and education only.** Signals are estimates, not investment advice. Delayed or incomplete data can affect results. You can lose money, including more than the initial investment when shorting. The npm package cannot submit orders.
+
+## Install the command line tool
+
+Use Node.js 22 or newer. Download the versioned .tgz from [GitHub Releases](https://github.com/abhicin/stock-recommender-agent/releases) into your current directory.
+
+```sh
+npm install --global ./stock-recommender-agent-1.0.0.tgz
+stock-agent preview
+stock-agent init
+stock-agent recommend
+stock-agent recommend AAPL MSFT
+stock-agent scan
+```
+
+After the package is published to npm, you can also use `npm install -g stock-recommender-agent` or run the offline preview with `npx stock-recommender-agent preview`. Check that the registry package links to this repository first.
+
+- **preview** uses fictional data and needs no account. Both `stock-agent` and `stock-recommender-agent` invoke the same CLI.
+- **init** asks for stock and ETF symbols and optional credentials. It stores settings in `~/.stock-agent/config.json` outside the install folder. On Unix the file is owner-only (0600). The file is plaintext. Restrict Windows folder permissions and keep it out of shared folders, Git and backups accessible to others. Use `stock-agent config` to locate it. Edit the file directly to update settings. Setup never overwrites it.
+- **recommend** prints your watchlist or the supplied symbols. Use the setup wizard to classify ETFs. Without Alpaca credentials, the tool tries Yahoo Finance. **scan** needs Alpaca keys and excludes your configured watchlist. Neither command sends messages.
+- **test-email** and **test-telegram** each send one fictional report to the configured destination. See the [credentials guide](#required-and-optional-settings). Use the same variable names as JSON keys or environment variables. Shell variables override the settings file. The installed CLI ignores project .env files.
+- Installing the package does not create a scheduled job. For recurring reports, use the fork instructions below.
+
+## JavaScript API
+
+Install the tarball locally without `--global`. In an ES module, use the following example. The library reads provider settings from the process environment only. It never reads the CLI credential file.
+
+```js
+import { recommend, scan, sampleReport, render } from "stock-recommender-agent";
+
+console.log(render(sampleReport()).telegram); // Offline
+const list = ["AAPL", { symbol: "SPY", kind: "etf" }];
+const report = await recommend(list); // Network access
+report.discovery = await scan(list); // Requires Alpaca keys
+const { html, telegram } = render(report);
+```
+
+The library also exports `generateTechnicalSignal(bars, symbol)` for chronological daily bars with numeric `c` closing prices. Use at least 50 bars.
+
 ## Fork and try it for free
 
 1. [Fork this project](https://github.com/abhicin/stock-recommender-agent/fork) into your own GitHub account. Keep the default branch named **main**. In your fork open **Actions** and enable workflows if prompted.
@@ -250,3 +290,5 @@ Run `npm test` for offline checks. HTTP 401 usually indicates invalid Alpaca key
 TradingBot.sizeAndPlace can submit real orders with a configured broker. Pass dryRun: true for previews. Sizing caps each order at the signal price and reduces size above 20% annualized volatility. Existing positions, pending orders and slippage can increase total exposure. Test with a paper account before considering live use.
 
 The original server.js, prompts.js, kalshiSdk.js and standalone dashboard are empty placeholders. The integration guides describe functionality absent from this snapshot.
+
+[Maintainer release instructions](https://github.com/abhicin/stock-recommender-agent/blob/main/RELEASING.md)

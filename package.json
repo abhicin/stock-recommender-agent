@@ -1,7 +1,55 @@
 {
   "name": "stock-recommender-agent",
-  "private": true,
+  "version": "1.0.0",
+  "description": "US stock and ETF watchlists, market discovery, and optional email and Telegram reports",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abhicin/stock-recommender-agent.git"
+  },
+  "homepage": "https://github.com/abhicin/stock-recommender-agent#readme",
+  "bugs": {
+    "url": "https://github.com/abhicin/stock-recommender-agent/issues"
+  },
+  "keywords": [
+    "stocks",
+    "etf",
+    "alpaca",
+    "watchlist",
+    "technical-analysis",
+    "cli"
+  ],
+  "bin": {
+    "stock-agent": "bin/stock-agent.js",
+    "stock-recommender-agent": "bin/stock-agent.js"
+  },
+  "exports": "./index.js",
+  "files": [
+    "bin/stock-agent.js",
+    "index.js",
+    "CHANGELOG.md",
+    "trading_bot/config.js",
+    "trading_bot/settings.js",
+    "trading_bot/insights.js",
+    "trading_bot/manualReport.js",
+    "trading_bot/recommend.js",
+    "trading_bot/discovery.js",
+    "trading_bot/notify.js",
+    "trading_bot/signals/levels.js",
+    "trading_bot/signals/news.js",
+    "trading_bot/signals/technical.js",
+    "trading_bot/market/calendar.js",
+    "trading_bot/market/alpaca.js",
+    "trading_bot/market/yahoo.js"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "setup": "node setup.js",
     "preview": "node recommend.js --preview",
@@ -9,13 +57,8 @@
     "recommend": "node recommend.js"
   },
   "dependencies": {
-    "@alpacahq/alpaca-trade-api": "^3.1.3",
-    "axios": "^1.6.1",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.21.0",
-    "kalshi-typescript": "^3.10.0",
-    "nodemailer": "^7.0.13",
-    "ws": "^8.20.0"
+    "axios": "^1.23.0",
+    "dotenv": "^16.6.1",
+    "nodemailer": "^11.4.1"
   }
 }

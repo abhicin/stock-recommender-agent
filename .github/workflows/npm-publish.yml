@@ -1,0 +1,36 @@
+name: Publish npm release
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'abhicin/stock-recommender-agent' && vars.ENABLE_NPM_PUBLISH == 'true' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Check release tag
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm pack --ignore-scripts
+      - name: Verify installed package offline preview
+        run: |
+          archive="$PWD/stock-recommender-agent-$(node -p "require('./package.json').version").tgz"
+          cd "$(mktemp -d)"
+          npm install --ignore-scripts "$archive"
+          ./node_modules/.bin/stock-agent preview > /dev/null
+          ./node_modules/.bin/stock-recommender-agent --version
+      - run: npm publish ./stock-recommender-agent-*.tgz --access public --provenance --ignore-scripts
