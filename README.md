@@ -191,6 +191,8 @@ The original repository targets **8:30 a.m. and 4:30 p.m. America/New_York** eac
 
 ## Simulated performance tracking
 
+**Beta in GitHub v1.1.0.** Tracking runs through GitHub Actions. The npm CLI remains at v1.0.1. Simulation tests have passed. Validation across live market sessions is still pending.
+
 This optional GitHub Actions feature follows scheduled reports accepted by at least one notification service. It places no orders. Manual runs, CLI reports and test messages never enter the history. Tracking starts with the next successfully delivered scheduled report after setup. There is no backfill of old recommendations.
 
 ### Set up private storage

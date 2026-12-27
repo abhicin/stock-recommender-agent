@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   publish:
-    if: github.repository == 'abhicin/stock-recommender-agent' && vars.ENABLE_NPM_PUBLISH == 'true' && !github.event.release.prerelease
+    if: github.event.release.tag_name != 'v1.1.0' && github.repository == 'abhicin/stock-recommender-agent' && vars.ENABLE_NPM_PUBLISH == 'true' && !github.event.release.prerelease
     runs-on: ubuntu-latest
     permissions:
       contents: read
