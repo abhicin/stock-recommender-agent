@@ -8,7 +8,7 @@ on:
       mode:
         description: "Preview is offline. Sample sends both. Email-test sends only fictional email. Live sends your watchlist."
         type: choice
-        options: [preview, sample, email-test, calendar-test, live]
+        options: [preview, sample, email-test, calendar-test, scan-test, live]
         default: preview
         required: true
 permissions:
@@ -36,6 +36,13 @@ jobs:
           APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
           APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
         run: node manual.js calendar-test 2>/dev/null
+      - name: Check discovery coverage without delivery
+        if: inputs.mode == 'scan-test'
+        env:
+          APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+          APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+          MIN_STOCK_PRICE: ${{ vars.MIN_STOCK_PRICE || '1' }}
+        run: node manual.js scan-test 2>/dev/null
       - name: Send report
         if: github.event_name == 'schedule' || inputs.mode == 'email-test' || inputs.mode == 'sample' || inputs.mode == 'live'
         env:

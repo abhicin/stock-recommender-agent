@@ -1,9 +1,14 @@
+import { discover } from "./trading_bot/discovery.js";
 import { easternDate, sessionOpen } from "./trading_bot/market/calendar.js";
 import { notifyConfig, emailReady, sendEmail, emailFailure } from "./trading_bot/notify.js";
 import { buildReport } from "./trading_bot/recommend.js";
 import { sampleReport, render, sendTelegram } from "./trading_bot/manualReport.js";
 
 async function run(mode) {
+  if (mode === "scan-test") {
+    console.log((await discover(new Set())).summary);
+    return;
+  }
   if (mode === "preview") {
     const sample = sampleReport();
     console.log(sample.text, "\nTelegram preview\n", render(sample).telegram);

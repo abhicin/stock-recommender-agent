@@ -107,7 +107,7 @@ async function mapPool(items, limit, fn) {
   return results;
 }
 
-export async function evaluateWatchItem(item, config = defaultBotConfig(), getChart = chartProvider()) {
+export async function evaluateWatchItem(item, config = defaultBotConfig(), getChart = chartProvider(), getNews = fetchYahooHeadlines) {
   const symbol = item.symbol;
   let chart;
   let headlines = [];
@@ -121,7 +121,7 @@ export async function evaluateWatchItem(item, config = defaultBotConfig(), getCh
     };
   }
   try {
-    headlines = await fetchYahooHeadlines(symbol);
+    headlines = await getNews(symbol);
   } catch {
     headlines = [];
   }
@@ -172,6 +172,7 @@ export async function evaluateWatchItem(item, config = defaultBotConfig(), getCh
     ...levels, price,
     conflict: Boolean(newsConflicts),
     chartScore: technical.score,
+    technical: d,
     tone: headlines.length ? (newsScore > 0.15 ? "bullish" : newsScore < -0.15 ? "bearish" : "mixed") : "unavailable",
     indicators: "RSI(14) " + d.rsi14.toFixed(1) + " · MACD " + d.macd.toFixed(3) +
       " vs signal " + d.signal.toFixed(3) + " · SMA20 $" + formatPrice(d.sma20) +
