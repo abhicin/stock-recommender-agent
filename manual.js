@@ -16,7 +16,7 @@ async function run(mode) {
   if (weekly) mode = "weekly";
   const options = settings(process.env);
   if (mode === "ai-test") {
-    const check = await annotate(sampleReport(),{...process.env,AI_MARKET_SENTIMENT:"false",AI_MAX_TICKERS:"1"});
+    const check = await annotate(sampleReport(),{...process.env,ENABLE_RAG:"false",AI_MARKET_SENTIMENT:"false",AI_MAX_TICKERS:"1"});
     if (!check.ai) return console.log("AI disabled. No request made.");
     if (!check.ai.provider) {
       console.log("AI check failed.",check.ai.message);
@@ -93,8 +93,8 @@ async function run(mode) {
   const { html, telegram } = render(report);
   const issued = new Date();
   const jobs = new Map();
-  if (email) jobs.set("Email", sendEmail(cfg, report.discovery || report.ai ? telegram : report.text, html));
-  if (telegramEnabled) jobs.set("Telegram", sendTelegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, telegram));
+  if (email) jobs.set("Email", sendEmail(cfg, telegram, html));
+  if (telegramEnabled) jobs.set("Telegram", sendTelegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, render(report,true).telegram));
   const results = await Promise.allSettled(jobs.values());
   if (tracking && results.some(result => result.status === "fulfilled")) {
     try { await track(report,false,{},env,issued); }

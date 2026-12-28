@@ -113,6 +113,14 @@ jobs:
           ENABLE_AI_ANALYSIS: ${{ vars.ENABLE_AI_ANALYSIS }}
           AI_PROVIDER: ${{ vars.AI_PROVIDER }}
           AI_MODEL: ${{ vars.AI_MODEL }}
+          ENABLE_RAG: ${{ vars.ENABLE_RAG }}
+          RAG_ENABLE_NEWS: ${{ vars.RAG_ENABLE_NEWS }}
+          RAG_ENABLE_SEC_FILINGS: ${{ vars.RAG_ENABLE_SEC_FILINGS }}
+          RAG_ENABLE_EARNINGS: ${{ vars.RAG_ENABLE_EARNINGS }}
+          RAG_NEWS_LOOKBACK_DAYS: ${{ vars.RAG_NEWS_LOOKBACK_DAYS }}
+          RAG_MAX_DOCUMENTS: ${{ vars.RAG_MAX_DOCUMENTS }}
+          RAG_INCLUDE_CITATIONS: ${{ vars.RAG_INCLUDE_CITATIONS }}
+          SEC_CONTACT_EMAIL: ${{ vars.ENABLE_AI_ANALYSIS == 'true' && vars.ENABLE_RAG == 'true' && secrets.SEC_CONTACT_EMAIL || '' }}
           AI_MAX_TICKERS: ${{ vars.AI_MAX_TICKERS }}
           AI_NEWS_ANALYSIS: ${{ vars.AI_NEWS_ANALYSIS }}
           AI_RISK_ANALYSIS: ${{ vars.AI_RISK_ANALYSIS }}

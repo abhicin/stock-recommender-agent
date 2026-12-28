@@ -40,7 +40,7 @@ test("both outputs include monitoring details, unusual activity and escaped head
   report.discovery.watch[1].news = "<img src=x>";
   const {html,telegram} = render(report);
   for (const body of [html, telegram]) {
-    assert.match(body,/Example Financial Fund .*ETF\/ETP .*\+1.23% .*Bullish .*1:1.83/);
+    assert.match(body,/EARLY .*\+1.23% .*Bullish .*ETF\/ETP .*1:1.83/);
     assert.match(body,/DEMOX .*Unusual volume/);
   }
   assert.doesNotMatch(html,/<img/);

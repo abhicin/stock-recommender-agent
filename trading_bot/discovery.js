@@ -153,7 +153,7 @@ export async function discover(excluded, date, env = process.env, request = fetc
   const news = async symbols => {
     try {
       const data = await get("/v1beta1/news", {symbols, start:new Date(now - cfg.days*day).toISOString(), limit:10, sort:"desc"});
-      return data.news.map(n => ({title:n.headline, description:n.summary}));
+      return data.news.map(n => ({title:n.headline, description:n.summary, url:n.url, date:n.created_at}));
     } catch { newsErrors++; return []; }
   };
   for (const c of candidates) c.result.reason = "News check pending at scan cutoff";
@@ -183,6 +183,7 @@ export async function discover(excluded, date, env = process.env, request = fetc
     if (Date.now() > deadline) break;
     const stories = await news(alert.symbol);
     alert.news = stories[0]?.title?.slice(0,120);
+    alert.newsUrl = stories[0]?.url;
   }
   const summary = params.feed.toUpperCase() + " · " + date + " · " + covered + "/" + assets.length +
     " with daily history · " + liquid + " passed liquidity · " + rows.length + " selections" +

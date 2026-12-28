@@ -216,6 +216,26 @@ Email and Telegram display AI commentary separately. With private tracking enabl
 
 For the current **GitHub source checkout**, set the same environment variables in your shell, using a secret manager for the key. Run `node bin/stock-agent.js recommend AAPL MSFT` or `node bin/stock-agent.js scan`. In JavaScript use `render(await annotate(report))` with the exports from `./index.js`. The published npm v1.0.1 predates these features.
 
+## Phase 6 · Compact notifications and optional financial research
+
+Email and Telegram lead with market sentiment when available, followed by your watchlist and market discovery. Each actionable ticker shows entry, target, stop-loss and risk/reward. WAIT shows support and resistance instead. Monitor-only rows keep the volume multiple and screening reason. The short signal guide links to the full glossary. Telegram uses fixed-width levels and disables link previews.
+
+**Retrieval-augmented generation (RAG) is off by default.** With AI already configured, set `ENABLE_RAG` to `true` in Actions variables to include recent news summaries. For SEC research also set **Actions secret** `SEC_CONTACT_EMAIL` to a monitored contact address. The agent identifies itself to SEC.gov using that email. Without it the agent skips SEC access and can still retrieve news. The local CLI uses the same environment variables.
+
+| Actions variable | Default | Effect |
+| --- | --- | --- |
+| `ENABLE_RAG` | false | Requires `ENABLE_AI_ANALYSIS=true`. No separate database or embedding API. |
+| `RAG_ENABLE_NEWS` | true | Include dated news for the selected ticker when `AI_NEWS_ANALYSIS` is also enabled |
+| `RAG_NEWS_LOOKBACK_DAYS` | 7 | Maximum news age in days, 1–30. Discovery is also limited by the upstream news window. |
+| `RAG_ENABLE_SEC_FILINGS` | true | Look up a recent 10-K, 10-Q or non-earnings 8-K for eligible stocks |
+| `RAG_ENABLE_EARNINGS` | true | Look for 8-K Item 2.02 and a linked earnings exhibit when identifiable |
+| `RAG_MAX_DOCUMENTS` | 5 | Maximum documents per shortlisted ticker, 1–5 |
+| `RAG_INCLUDE_CITATIONS` | true | Show up to three dated links per reviewed ticker from the source IDs selected by the model |
+
+The provider receives short passages from eligible sources along with existing model inputs. Check your data licenses and API budget. SEC lookups are sequential and time-limited. Unavailable documents are skipped. Sources document the context and cannot guarantee the accuracy of generated text. When RAG is off, a direct News link may still appear from the ordinary feed. RAG settings do not change the independent keyword filter or trading signals. Neither macroeconomic retrieval nor sharing private performance history is enabled.
+
+Use **preview** for the offline format check. **ai-test** checks the model with fictional data and skips retrieval. **live** uses your configured sources and sends notifications.
+
 ## Simulated performance tracking
 
 **Beta in GitHub v1.1.0.** Tracking runs through GitHub Actions. The npm CLI remains at v1.0.1. Simulation tests have passed. Validation across live market sessions is still pending.

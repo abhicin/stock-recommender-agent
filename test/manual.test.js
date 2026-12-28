@@ -8,7 +8,7 @@ test("sample clearly labels both outputs and escapes untrusted headlines", () =>
   report.rows[0].news = "<img src=x>";
   const { html, telegram } = render(report);
   assert.match(html, /SAMPLE/);
-  assert.match(html, /&lt;img/);
+  assert.doesNotMatch(html, /img src/);
   assert.match(telegram, /SAMPLE/);
   assert.match(telegram, /GO SHORT/);
   assert.doesNotMatch(telegram, /img/);
@@ -36,19 +36,25 @@ test("missing channel stops sample delivery without exposing private settings", 
   assert.doesNotMatch(result.stdout + result.stderr, /private-/);
 });
 
-test("Telegram keeps the indicator glossary together after a long report", async () => {
-  const { telegram } = render(sampleReport());
-  const parts = [];
-  const full = "Example watchlist\n".repeat(100) + telegram;
-  await sendTelegram("123:dummy", "456", full, async (_, options) => {
-    parts.push(JSON.parse(options.body).text);
+test("Telegram preserves complete ticker blocks and links to the guide",async()=>{
+  const report=sampleReport();
+  report.rows=Array.from({length:18},(_,i)=>({...report.rows[0],symbol:"T"+i}));
+  const {telegram}=render(report,true);
+  const parts=[];
+  await sendTelegram("123:test","1",telegram,async(_,opt)=>{
+    const payload=JSON.parse(opt.body);
+    assert.equal(payload.parse_mode,"HTML");
+    assert.equal(payload.link_preview_options.is_disabled,true);
+    parts.push(payload.text);
     return Response.json({ok:true});
   });
-  assert.equal(parts.join(""), full);
-  for (const term of ["Signal guide", "Relative Strength Index", "Moving Average Convergence Divergence",
-    "Simple moving averages", "Relative volume", "Average True Range", "Risk/reward", "SIP"]) {
-    assert.ok(parts.at(-1).includes(term), term);
+  assert.ok(parts.length>1);
+  for(const part of parts) {
+    assert.ok(part.length<=3900);
+    assert.equal(part.split("<pre>").length,part.split("</pre>").length);
+    assert.equal(part.split("GO LONG").length,part.split("<pre>").length);
   }
+  assert.match(parts.at(-1),/indicator-glossary/);
 });
 
 test("discovery colors each row by signal, independent of daily price movement", () => {
@@ -58,7 +64,7 @@ test("discovery colors each row by signal, independent of daily price movement",
   for (const [symbol, background, marker] of [
     ["IDEA","#def5ec","🟢"], ["EARLY","#def5ec","🟢"], ["DOWN","#ffeaea","🔴"], ["DEMOX","#fff4d6","🟡"],
   ]) {
-    assert.match(html, new RegExp("background:" + background + '[^>]*><b>' + symbol));
+    assert.match(html, new RegExp("background:" + background + '[^>]*><b>' + marker + ' ' + symbol));
     assert.ok(telegram.includes(marker + " " + symbol));
   }
 });

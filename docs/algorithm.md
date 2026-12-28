@@ -112,3 +112,32 @@ Compare sample sizes, market regimes and holding intervals. The selection favors
 ## Implementation references
 
 See trading_bot/signals/technical.js, news.js and levels.js for indicators and prices. The decision rules live in trading_bot/recommend.js, discovery.js and insights.js. See trading_bot/ai.js for commentary and performance/model.js for simulated outcomes. Research use only.
+
+---
+# How financial evidence is selected
+
+Phase 6   /   Retrieval-augmented generation (RAG)
+
+When AI and retrieval are both enabled, the agent looks up documents before requesting commentary. The initial chart score determines the shortlist. The model cannot promote an unselected ticker, change the calculated levels or place a trade.
+
+## 01   Select evidence for each ticker
+
+News comes from the ticker’s existing feed. The agent keeps dated items with HTTPS links, removes duplicate URLs and drops future or stale stories. The default maximum age is seven days. Headlines and short summaries are available to the model. Retrieval does not read full articles behind the links.
+
+For stocks, an optional SEC lookup maps the ticker to the issuer’s Central Index Key. The agent checks recent EDGAR submissions for a 10-Q, 10-K or 8-K and separately looks for Item 2.02 earnings announcements. It follows a recognizable earnings exhibit link where possible. The age limit is 400 days for annual filings and 120 days for other filings.
+
+## 02   Rank short passages
+
+Within the first four megabytes of a filing, the agent strips markup and scores short passages by the variety of financial terms they contain, with a bonus for percentages. Terms include revenue, earnings, guidance, liquidity and risk. This lightweight ranking may pick a generic disclosure or miss a later table.
+
+> The newest eligible news item takes priority. Available filings follow, then additional news up to five documents per ticker. The model receives source IDs, dates, document types and excerpts.
+
+## 03   Check the linked evidence
+
+The model is instructed to treat retrieved text as untrusted data. It returns source IDs alongside commentary. The report checks the IDs against that ticker’s retrieved set and builds up to three links from the original URLs. An unknown ID invalidates that ticker’s commentary. A valid ID alone does not prove that a passage supports the conclusion.
+
+If a source is missing, the report can use remaining evidence or indicators alone. A missing citation should never be interpreted as evidence of a positive or negative development. Check the dates, filing period and surrounding context before relying on a claim.
+
+## Privacy and scope
+
+The SEC receives the configured contact address in the request header. The model receives selected financial excerpts. This retrieval path does not query personal performance history. See trading_bot/retrieval.js for source selection and trading_bot/ai.js for the model request.

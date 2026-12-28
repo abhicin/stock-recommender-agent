@@ -90,7 +90,9 @@ export async function fetchYahooHeadlines(symbol, { limit = 3 } = {}) {
     const title = decodeXml((item.match(/<title>([\s\S]*?)<\/title>/) || [])[1]);
     const description = decodeXml((item.match(/<description>([\s\S]*?)<\/description>/) || [])[1]);
     if (!title) continue;
-    news.push({ title, description });
+    const url = decodeXml((item.match(/<link>([\s\S]*?)<\/link>/i) || [])[1]);
+    const date = decodeXml((item.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1]);
+    news.push({ title, description, url, date });
     if (news.length >= limit) break;
   }
   return news;

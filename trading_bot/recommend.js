@@ -181,6 +181,7 @@ export async function evaluateWatchItem(item, config = defaultBotConfig(), getCh
     sellAt: targets.sellAt,
     chart: `${technical.reasoning || "Mixed signals"} (net ${technical.score.toFixed(2)})`,
     news: newsBlurb(headlines, newsScore),
+    stories: headlines,
   };
 }
 

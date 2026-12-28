@@ -37,6 +37,7 @@
     "trading_bot/insights.js",
     "trading_bot/manualReport.js",
     "trading_bot/ai.js",
+    "trading_bot/retrieval.js",
     "trading_bot/recommend.js",
     "trading_bot/discovery.js",
     "trading_bot/notify.js",

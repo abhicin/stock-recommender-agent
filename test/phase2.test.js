@@ -16,13 +16,15 @@ test("ATR stops and risk/reward use the correct side", () => {
   assert.match(explain({ ...wait, conflict: true }).why, /opposes/);
 });
 
-test("all three formats include signal definitions and risk guidance", () => {
-  const report = sampleReport();
-  const { html, telegram } = render(report);
-  for (const output of [report.text, html, telegram]) {
-    for (const line of legend) assert.ok(output.includes(line));
-    assert.match(output, /Risk\/reward 1:2.67/);
-    assert.match(output, /Watch support/);
+test("text includes full guide while notifications carry compact levels and definitions",()=>{
+  const report=sampleReport();
+  for (const line of legend) assert.ok(report.text.includes(line));
+  for (const output of Object.values(render(report))) {
+    assert.match(output,/Entry.*Target.*Stop-loss.*R:R/);
+    assert.match(output,/1:2.67/);
+    assert.match(output,/Watch support/);
+    assert.match(output,/Signal guide/);
+    assert.match(output,/Short losses can be unlimited/);
   }
 });
 

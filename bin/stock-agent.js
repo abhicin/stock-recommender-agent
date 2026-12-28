@@ -75,7 +75,7 @@ async function main() {
   if (["help","--help","-h"].includes(command)) return console.log(usage);
   if (["--version","-v"].includes(command)) return console.log(JSON.parse(await readFile(new URL("../package.json",import.meta.url))).version);
   if (command === "config") return console.log(file);
-  if (command === "preview") return console.log(render(sampleReport()).telegram);
+  if (command === "preview") return console.log(render(sampleReport(),true).telegram);
   if (!["init","scan","recommend","test-email","test-telegram"].includes(command) ||
       (args.length && command !== "recommend")) return fail(usage);
   let local = {};
@@ -90,6 +90,7 @@ async function main() {
   const defaults = {};
   settings({}, defaults);
   const allowed = new Set([...Object.keys(defaults),
+    "ENABLE_RAG", "RAG_ENABLE_NEWS", "RAG_ENABLE_SEC_FILINGS", "RAG_ENABLE_EARNINGS", "RAG_NEWS_LOOKBACK_DAYS", "RAG_MAX_DOCUMENTS", "RAG_INCLUDE_CITATIONS",
     "ENABLE_AI_ANALYSIS", "AI_PROVIDER", "AI_MODEL", "AI_MAX_TICKERS", "AI_NEWS_ANALYSIS", "AI_RISK_ANALYSIS", "AI_MARKET_SENTIMENT",
     "APCA_API_KEY_ID", "APCA_API_SECRET_KEY",
     "SMTP_USER", "SMTP_PASS", "SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "NOTIFY_EMAIL_TO",
@@ -109,7 +110,7 @@ async function main() {
   }
   if (command === "test-telegram") {
     if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return fail("Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID.");
-    await sendTelegram(env.TELEGRAM_BOT_TOKEN,env.TELEGRAM_CHAT_ID,render(sampleReport()).telegram);
+    await sendTelegram(env.TELEGRAM_BOT_TOKEN,env.TELEGRAM_CHAT_ID,render(sampleReport(),true).telegram);
     return console.log("Sample accepted by Telegram.");
   }
   const list = args.length ? args : env.STOCK_WATCHLIST ? JSON.parse(env.STOCK_WATCHLIST) : local.STOCK_WATCHLIST || [];

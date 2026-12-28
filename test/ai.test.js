@@ -38,7 +38,7 @@ test("safe provider routing and configurable model, no credentials or watchlist 
     assert.equal(out.rows[1].ai,undefined);
     assert.equal(out.ai.market,undefined);
     assert.match(render(out).html,/&lt;test&gt;/);
-    assert.match(render(out).telegram,/AI risk · Weakening/);
+    assert.match(render(out).telegram,/Risk: Weakening/);
   }
 });
 test("missing key, model, invalid provider or cap, hosted Ollama fail closed",async()=>{
@@ -73,7 +73,7 @@ test("market uses same-date proxy returns only and needs two valid ETFs",async()
     assert.equal(prompt.proxies.length,count<2?0:count);
     assert.equal(out.ai.market,count<2?undefined:"mixed");
     assert.equal(out.rows[0].ai.risk,undefined);
-    if(count>=2) assert.match(render(out).telegram,/SPY 2.04%/);
+    if(count>=2) assert.match(render(out).telegram,/SPY \+2\.04%/);
   }
 });
 test("private tracking keeps labels and compares agreement only for closed trades",async()=>{
@@ -93,7 +93,7 @@ test("news can be sent separately from risk and from market sentiment",async()=>
   const out=await annotate(report,{...env,AI_NEWS_ANALYSIS:"true",AI_RISK_ANALYSIS:"false"},
     undefined,async(url,opt)=>{sent=opt.body;return response();});
   assert.match(sent,/Example earnings headline/);
-  assert.doesNotMatch(render(out).telegram,/AI risk/);
+  assert.doesNotMatch(render(out).telegram,/Risk: Weakening/);
   assert.equal(report.rows[0].ai,undefined);
 });
 
