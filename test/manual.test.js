@@ -68,3 +68,31 @@ test("discovery colors each row by signal, independent of daily price movement",
     assert.ok(telegram.includes(marker + " " + symbol));
   }
 });
+
+test("watchlist and each discovery tier group assets with bold labels",()=>{
+  const report=sampleReport();
+  const d=report.discovery;
+  d.rows.push({...d.rows[0],symbol:"STRONGFUND",kind:"etf"});
+  d.watch.push({...d.watch[1],symbol:"FUND",kind:"etf"},{...d.watch[0],symbol:"EARLYSTOCK",kind:"stock"});
+  report.rows[0].ai={sentiment:"bullish",reason:"Trend",risk:"Reversal"};
+  for(const output of [render(report).html,render(report,true).telegram.join("\n")]){
+    for (const label of ["RSI(14)","MACD","SMA20","SMA50","AI (bullish):","Risk:","Chart score"])
+      assert.ok(output.includes("<b>"+label+"</b>"),label);
+    assert.match(output,/My watchlist.*ETFs \(1\).*DEMO.*Stocks \(2\).*Market discovery/s);
+    assert.match(output,/Strong Opportunities \(2\).*ETFs \(1\).*STRONGFUND.*Stocks \(1\).*IDEA/s);
+    assert.match(output,/Emerging Opportunities \(2\).*ETFs \(1\).*EARLY.*Stocks \(1\).*EARLYSTOCK/s);
+    assert.match(output,/Watch Opportunities \(2\).*ETFs to Watch \(1\).*FUND.*Stocks to Watch \(1\).*DEMOX/s);
+  }
+});
+
+test("directional points show threshold context without rounding WAIT into a qualifying score",()=>{
+  for(const [score,stance,expected] of [[.19,"GO LONG","+19 · Long threshold +15"],
+    [-.19,"GO SHORT","−19 · Short threshold −15"],[.1499,"WAIT","<+15 · Thresholds ±15"],
+    [-.1499,"WAIT",">−15 · Thresholds ±15"],[.15,"GO LONG","+15 · Long threshold +15"]]){
+    const report=sampleReport();
+    Object.assign(report.rows[0],{chartScore:score,stance});
+    const {telegram}=render(report);
+    assert.ok(telegram.includes("Chart score "+expected));
+    assert.doesNotMatch(telegram,/Strength \d+\/100/);
+  }
+});

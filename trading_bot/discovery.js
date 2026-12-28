@@ -137,7 +137,7 @@ export async function discover(excluded, date, env = process.env, request = fetc
       const chart = async () => ({ bars, price:bars.at(-1).c });
       const row = await evaluateWatchItem(item, undefined, chart, async () => []);
       const reason = screeningReason(row, cfg.reward, cfg);
-      const result = { symbol:item.symbol, relative, reason, name, type, price:row.price,
+      const result = { symbol:item.symbol, kind, relative, reason, name, type, price:row.price,
         change:100 * (row.price / bars.at(-2).c - 1), reward:riskPlan(row)?.reward,
         direction:row.stance === "GO LONG" ? "Bullish" : row.stance === "GO SHORT" ? "Bearish" : "Neutral",
         unusual:relative >= cfg.unusual,

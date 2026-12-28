@@ -64,6 +64,6 @@ test("market overview leads, original signal and card order retained",()=>{
   const r=sampleReport();
   r.ai={market:"mixed",mood:{reason:"Mixed participation."},proxies:[{symbol:"SPY",dayPct:0.45},{symbol:"IWM",dayPct:-0.82}]};
   for(const output of Object.values(render(r))) {
-    assert.match(output,/Market sentiment — 🟡 Mixed[\s\S]*SPY \+0.45% · IWM −0.82%[\s\S]*My watchlist[\s\S]*🟢 DEMO — GO LONG \| Strength 36\/100[\s\S]*Market discovery/);
+    assert.match(output,/Market sentiment — 🟡 Mixed[\s\S]*SPY \+0.45% · IWM −0.82%[\s\S]*My watchlist[\s\S]*🟢 DEMO — GO LONG[\s\S]*Chart score[\s\S]*\+36[\s\S]*Market discovery/);
   }
 });

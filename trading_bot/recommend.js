@@ -30,7 +30,8 @@ function avg(nums) {
   return clean.reduce((a, b) => a + b, 0) / clean.length;
 }
 
-export function stanceFromScore(score, threshold = 0.15) {
+export const chartThreshold = 0.15;
+export function stanceFromScore(score, threshold = chartThreshold) {
   if (score >= threshold) return "GO LONG";
   if (score <= -threshold) return "GO SHORT";
   return "WAIT";
