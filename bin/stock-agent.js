@@ -75,7 +75,7 @@ async function main() {
   if (["help","--help","-h"].includes(command)) return console.log(usage);
   if (["--version","-v"].includes(command)) return console.log(JSON.parse(await readFile(new URL("../package.json",import.meta.url))).version);
   if (command === "config") return console.log(file);
-  if (command === "preview") return console.log(render(sampleReport(),true).telegram);
+  if (command === "preview") return console.log(render(sampleReport()).telegram);
   if (!["init","scan","recommend","test-email","test-telegram"].includes(command) ||
       (args.length && command !== "recommend")) return fail(usage);
   let local = {};

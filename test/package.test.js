@@ -13,7 +13,9 @@ function cli(...args) {
 }
 test("preview and help work without credentials", () => {
   assert.match(cli().stdout,/stock-agent init/);
-  assert.match(cli("preview").stdout,/fictional/);
+  const preview = cli("preview").stdout;
+  assert.match(preview,/fictional/);
+  assert.doesNotMatch(preview,/<pre>|<b>/);
   assert.equal(cli("--version").stdout.trim(),JSON.parse(readFileSync("package.json")).version);
   assert.equal(cli("scan").status,1);
   assert.equal(cli("test-telegram").status,1);
