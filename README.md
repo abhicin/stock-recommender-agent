@@ -8,6 +8,25 @@ Review US stocks and ETFs from your terminal or get scheduled reports by email a
 
 **For research and education only.** The npm package cannot place orders. Signals can be wrong and market data can be delayed. You can lose money, including more than your initial investment when shorting.
 
+## What’s new in GitHub v1.2.0
+
+Use the [GitHub Actions setup](#fork-and-try-it-for-free) for the latest scheduled reports. The npm CLI remains at **v1.0.1**. The terminal example below reflects that version.
+
+| Report section | What to expect |
+| --- | --- |
+| [Market sentiment](#optional-ai-analysis-and-market-sentiment) | Optional AI commentary on SPY, QQQ and IWM |
+| My watchlist | All configured ETFs and stocks, with unavailable symbols identified separately |
+| [Strong Opportunities](#market-discovery) | Up to three ETFs and three stocks with entry, target, stop-loss and risk/reward |
+| [Potential Opportunities](#market-discovery) | Up to three ETFs and three stocks to monitor, each with a reason |
+
+The four [discovery limits](#repository-variables) are optional and accept 1–5 each. [AI analysis](#optional-ai-analysis-and-market-sentiment) and [news and SEC retrieval](#financial-research-and-source-links) default to off. Existing users can keep their configured settings.
+
+**Example from a fictional notification** · 🟢 **DEMO — GO LONG**
+
+**Chart score** +19 · **Long threshold** +15
+
+The score clears the long threshold by four points. It measures chart direction and magnitude. [Read the methodology](https://github.com/abhicin/stock-recommender-agent/blob/main/docs/algorithm.pdf) for worked examples.
+
 ## Try a sample report
 
 With **Node.js 22 or newer**, run the preview without an account or API keys. After npm downloads the package, the preview runs offline and sends no messages.
@@ -220,7 +239,7 @@ Email and Telegram display AI commentary separately. With private tracking enabl
 
 For the current **GitHub source checkout**, set the same environment variables in your shell, using a secret manager for the key. Run `node bin/stock-agent.js recommend AAPL MSFT` or `node bin/stock-agent.js scan`. In JavaScript use `render(await annotate(report))` with the exports from `./index.js`. The published npm v1.0.1 predates these features.
 
-## Phase 6 · Compact notifications and optional financial research
+## Financial research and source links
 
 Email and Telegram lead with market sentiment when available, followed by your watchlist and market discovery. Each actionable ticker shows entry, target, stop-loss and risk/reward. WAIT shows support and resistance instead. Monitor-only rows keep the volume multiple and screening reason. The short signal guide links to the full glossary. Telegram uses fixed-width levels and disables link previews.
 
@@ -242,7 +261,7 @@ Use **preview** for the offline format check. **ai-test** checks the model with 
 
 ## Simulated performance tracking
 
-**Beta in GitHub v1.1.0.** Tracking runs through GitHub Actions. The npm CLI remains at v1.0.1. Simulation tests have passed. Validation across live market sessions is still pending.
+**Beta since GitHub v1.1.0.** Tracking runs through GitHub Actions. The npm CLI remains at v1.0.1. Simulation tests have passed. Validation across live market sessions is still pending.
 
 This optional GitHub Actions feature follows scheduled reports accepted by at least one notification service. It places no orders. Manual runs, CLI reports and test messages never enter the history. Tracking starts with the next successfully delivered scheduled report after setup. There is no backfill of old recommendations.
 

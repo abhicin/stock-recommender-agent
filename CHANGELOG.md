@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.0
+
+**GitHub v1.2.0 adds optional AI research and a shorter market discovery report.** Existing forks can sync these changes without setting new variables. The npm package stays at v1.0.1.
+
+### What changed
+
+- **Market discovery** now ranks Strong and Potential Opportunities separately for stocks and ETFs. Each list defaults to three names, configurable from one to five. Your watchlist stays complete. Potential names are for monitoring only.
+- **Email and Telegram** show color-coded trade levels, bold indicator labels and signed chart scores alongside the decision threshold. A score of +19 clears the +15 long threshold. It does not estimate a 19% probability of profit.
+- **Optional AI commentary** adds market context from SPY, QQQ and IWM, ticker analysis and risk notes. Choose a provider and model. The model cannot change the underlying trading signals.
+- **Optional retrieval** adds recent financial news, SEC filings and earnings disclosures with up to three dated source links per reviewed ticker.
+- **Weekly simulated results** group reviewed closed trades by agreement with AI commentary. The new ranking weights are experimental.
+
+### Getting started
+
+[Review the setup guide](https://github.com/abhicin/stock-recommender-agent/blob/v1.2.0/README.md) or [read the methodology paper](https://github.com/abhicin/stock-recommender-agent/blob/v1.2.0/docs/algorithm.pdf). Run `preview` in GitHub Actions to see fictional data without sending messages. AI and retrieval default to off. Enabling them can incur provider charges and shares selected financial data with your chosen provider.
+
+[Compare v1.1.0 and v1.2.0](https://github.com/abhicin/stock-recommender-agent/compare/v1.1.0...v1.2.0)
+
 ## 1.1.0
 
 **Automated recommendation performance tracking is in beta.** This GitHub release adds optional tracking to scheduled reports. The npm CLI remains at v1.0.1.
