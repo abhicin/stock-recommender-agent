@@ -91,6 +91,12 @@ async function run(mode) {
     "AI commentary received. Market sentiment "+(report.ai.market ? "included" : "absent")+
     ". Ticker commentary "+([...report.rows,...(report.discovery?.rows||[])].some(r=>r.ai) ? "included" : "absent") : report.ai.message);
   const { html, telegram } = render(report);
+  if (report.ai?.rag) {
+    const {evidenceCount,secCount,earningsCount}=report.ai;
+    const links=[...report.rows,...(report.discovery?.rows||[])].flatMap(row=>row.ai?.sources||[]);
+    console.log("RAG retrieved",evidenceCount-secCount,"news and",secCount,"SEC documents including",earningsCount,"earnings disclosures.");
+    console.log("RAG citations",links.length,"including",links.filter(d=>d.type!=="News").length,"SEC links.");
+  }
   const issued = new Date();
   const jobs = new Map();
   if (email) jobs.set("Email", sendEmail(cfg, telegram, html));

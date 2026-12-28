@@ -142,9 +142,11 @@ export async function annotate(report,env=process.env,date,request=fetch) {
         "\n"+market[0].date+" · Daily change · "+market.map(p=>p.symbol+" "+p.dayPct+"%").join(" · ")
         : "Market sentiment unavailable."] : []),
       "Ticker coverage "+notes.size+"/"+tickers.length+" shortlisted"].join("\n");
+    const evidence = [...documents.values()].flat();
     const attach = r=>notes.has(r.symbol) ? {...r,ai:notes.get(r.symbol)} : r;
     return {...report,ai:{message,provider,model,market:mood?.sentiment,mood,proxies:market,
-      marketEnabled:cfg.market,rag:cfg.rag,evidenceCount:[...documents.values()].flat().length},rows:report.rows.map(attach),
+      marketEnabled:cfg.market,rag:cfg.rag,evidenceCount:evidence.length,
+      secCount:evidence.filter(d=>d.type!=="News").length, earningsCount:evidence.filter(d=>d.type==="Earnings").length},rows:report.rows.map(attach),
       ...(report.discovery && {discovery:{...report.discovery,rows:report.discovery.rows.map(attach)}})};
   } catch (error) {
     const reason = error instanceof ProviderError ? error.message :
