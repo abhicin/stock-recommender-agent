@@ -19,7 +19,7 @@ async function run(mode) {
     const check = await annotate(sampleReport(),{...process.env,AI_MARKET_SENTIMENT:"false",AI_MAX_TICKERS:"1"});
     if (!check.ai) return console.log("AI disabled. No request made.");
     if (!check.ai.provider) {
-      console.log("AI check failed. Check the model, key, quota and JSON support.");
+      console.log("AI check failed.",check.ai.message);
       process.exitCode = 1;
       return;
     }
@@ -87,6 +87,9 @@ async function run(mode) {
     report.text = title + sessionDate + " | " + report.text;
   }
   if (mode === "live") report = await annotate(report,env,sessionDate);
+  if (report.ai) console.log(report.ai.provider ?
+    "AI commentary received. Market sentiment "+(report.ai.market ? "included" : "absent")+
+    ". Ticker commentary "+([...report.rows,...(report.discovery?.rows||[])].some(r=>r.ai) ? "included" : "absent") : report.ai.message);
   const { html, telegram } = render(report);
   const issued = new Date();
   const jobs = new Map();

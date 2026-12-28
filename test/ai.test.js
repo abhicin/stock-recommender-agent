@@ -96,3 +96,11 @@ test("news can be sent separately from risk and from market sentiment",async()=>
   assert.doesNotMatch(render(out).telegram,/AI risk/);
   assert.equal(report.rows[0].ai,undefined);
 });
+
+test("quota diagnostics exclude provider text and credentials",async()=>{
+  const out=await annotate(sampleReport(),env,null,async()=>Response.json({
+    error:{code:"insufficient_quota",message:"sensitive",type:"fake-key"}
+  },{status:429}));
+  assert.match(out.ai.message,/HTTP 429 · insufficient_quota/);
+  assert.doesNotMatch(out.ai.message,/sensitive|fake-key/);
+});
