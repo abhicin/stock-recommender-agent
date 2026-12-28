@@ -80,8 +80,9 @@ test("watchlist and each discovery tier group assets with bold labels",()=>{
       assert.ok(output.includes("<b>"+label+"</b>"),label);
     assert.match(output,/My watchlist.*ETFs \(1\).*DEMO.*Stocks \(2\).*Market discovery/s);
     assert.match(output,/Strong Opportunities \(2\).*ETFs \(1\).*STRONGFUND.*Stocks \(1\).*IDEA/s);
-    assert.match(output,/Emerging Opportunities \(2\).*ETFs \(1\).*EARLY.*Stocks \(1\).*EARLYSTOCK/s);
-    assert.match(output,/Watch Opportunities \(2\).*ETFs to Watch \(1\).*FUND.*Stocks to Watch \(1\).*DEMOX/s);
+    assert.match(output,/Potential Opportunities \(4\).*ETFs \(2\).*Stocks \(2\)/s);
+    for (const symbol of ["EARLY","EARLYSTOCK","FUND","DEMOX"]) assert.ok(output.includes(symbol+" —"));
+    assert.doesNotMatch(output,/Emerging Opportunities|Watch Opportunities/);
   }
 });
 

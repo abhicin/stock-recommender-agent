@@ -19,6 +19,9 @@ export function settings(env = {}, defaults = {}) {
   const reward = number("MIN_RISK_REWARD", 2, 0.01);
   const emerging = number("EMERGING_RISK_REWARD", 1.5, 0.01);
   if (emerging > reward) throw new SettingsError("EMERGING_RISK_REWARD must not exceed MIN_RISK_REWARD.");
+  // Older settings may narrow, but never expand, the new defaults.
+  const strong = Math.min(3,number("MAX_PER_GROUP", 5, 1, 20, true));
+  const potential = Math.min(3,number("MAX_WATCH_PER_GROUP", 50, 1, 100, true));
   return {
     reward, emerging,
     floor: number("MIN_STOCK_PRICE", 1),
@@ -30,8 +33,8 @@ export function settings(env = {}, defaults = {}) {
     breakout: number("BREAKOUT_DISTANCE_PCT", 2, 0, 100),
     rsiLow: number("RSI_LOW", 30, 0, 50),
     rsiHigh: number("RSI_HIGH", 70, 50, 100),
-    limit: number("MAX_PER_GROUP", 5, 1, 20, true),
-    watchLimit: number("MAX_WATCH_PER_GROUP", 50, 1, 100, true),
+    strong: {stock:number("MAX_STRONG_STOCKS",strong,1,5,true),etf:number("MAX_STRONG_ETFS",strong,1,5,true)},
+    potential: {stock:number("MAX_POTENTIAL_STOCKS",potential,1,5,true),etf:number("MAX_POTENTIAL_ETFS",potential,1,5,true)},
     days: number("NEWS_LOOKBACK_HOURS", 48, 1, 168, true) / 24,
     discovery: choice("ENABLE_DISCOVERY","true",["true","false"]) === "true",
     channel: choice("DELIVERY_CHANNEL","both",["both","email","telegram"]),

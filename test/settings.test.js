@@ -40,8 +40,18 @@ test("both outputs include monitoring details, unusual activity and escaped head
   report.discovery.watch[1].news = "<img src=x>";
   const {html,telegram} = render(report);
   for (const body of [html, telegram]) {
-    assert.match(body,/EARLY .*\+1.23% .*Bullish .*ETF\/ETP .*1:1.83/);
+    assert.match(body,/EARLY — Near confirmation[\s\S]*\+1.23% .*1:1.83/);
     assert.match(body,/DEMOX .*Unusual volume/);
   }
   assert.doesNotMatch(html,/<img/);
+});
+
+test("discovery limits default to three and accept independent overrides up to five",()=>{
+  assert.deepEqual(settings().strong,{stock:3,etf:3});
+  assert.deepEqual(settings().potential,{stock:3,etf:3});
+  const cfg=settings({MAX_STRONG_ETFS:"5",MAX_STRONG_STOCKS:"2",MAX_POTENTIAL_ETFS:"4",MAX_POTENTIAL_STOCKS:"1"});
+  assert.deepEqual(cfg.strong,{stock:2,etf:5});
+  assert.deepEqual(cfg.potential,{stock:1,etf:4});
+  for(const v of ["6","0","2.5"]) assert.throws(()=>settings({MAX_STRONG_ETFS:v}),SettingsError);
+  assert.deepEqual(settings({MAX_PER_GROUP:"1",MAX_STRONG_ETFS:"4"}).strong,{stock:1,etf:4});
 });

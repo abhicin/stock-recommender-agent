@@ -57,6 +57,33 @@ export function classify(row, bars, cfg = defaults) {
   return groups[long ? 0 : 1];
 }
 
+// Independent of the directional signal. Extra volume above 5x or reward above 4R
+// cannot drown out the remaining factors. Unknown news receives neutral credit.
+export function priority(r) {
+  const side = r.direction==="Bullish" ? 1 : r.direction==="Bearish" ? -1 : 0;
+  const news = r.tone==="bullish" ? 1 : r.tone==="bearish" ? -1 : 0;
+  const d=r.technical;
+  const confirmations = d ? [d.rsi14-50,d.macd-d.signal,r.price-d.sma20].filter(n=>side*n>0).length : 0;
+  return 30*Math.min(1,Math.abs(r.chartScore||0)) + 25*Math.min(1,(r.reward||0)/4) +
+    20*Math.min(1,(r.relative||0)/5) + 5*confirmations + 5*(1+side*news);
+}
+
+function compare(a,b) {
+  return priority(b)-priority(a) || b.relative-a.relative || a.symbol.localeCompare(b.symbol);
+}
+
+export function shortlist(items,limits={stock:3,etf:3},seen=new Set()) {
+  const counts={stock:0,etf:0};
+  return [...items].sort((a,b)=>compare(a.context||a,b.context||b)).filter(item=>{
+    const key=tickerKey(item.symbol);
+    const kind=item.kind || (/ETF|ETP/.test(item.type)?"etf":"stock");
+    if (seen.has(key) || counts[kind]>=limits[kind]) return false;
+    counts[kind]++;
+    seen.add(key);
+    return true;
+  });
+}
+
 function client(env, request) {
   const key = env.APCA_API_KEY_ID?.trim();
   const secret = env.APCA_API_SECRET_KEY?.trim();
@@ -138,17 +165,19 @@ export async function discover(excluded, date, env = process.env, request = fetc
       const row = await evaluateWatchItem(item, undefined, chart, async () => []);
       const reason = screeningReason(row, cfg.reward, cfg);
       const result = { symbol:item.symbol, kind, relative, reason, name, type, price:row.price,
+        technical:row.technical, chartScore:row.chartScore,
+        breakout:row.stance==="GO LONG" && row.price >= (1-cfg.breakout/100)*Math.max(...bars.slice(-21,-1).map(b=>b.h)),
         change:100 * (row.price / bars.at(-2).c - 1), reward:riskPlan(row)?.reward,
         direction:row.stance === "GO LONG" ? "Bullish" : row.stance === "GO SHORT" ? "Bearish" : "Neutral",
         unusual:relative >= cfg.unusual,
         emerging: Boolean(reason) && !screeningReason(row, cfg.emerging, cfg) };
-      screened.push(result);
+
       const group = classify(row,bars,cfg);
-      if (group) candidates.push({result, group, item, chart, relative, strength:Math.abs(row.chartScore)});
+      candidates.push({result, group, item, chart, relative});
     }
   }
   if (!covered) throw new Error("No coverage");
-  const rows = [];
+  const qualified = [];
   let newsErrors = 0;
   const news = async symbols => {
     try {
@@ -156,38 +185,42 @@ export async function discover(excluded, date, env = process.env, request = fetc
       return data.news.map(n => ({title:n.headline, description:n.summary, url:n.url, date:n.created_at}));
     } catch { newsErrors++; return []; }
   };
-  for (const c of candidates) c.result.reason = "News check pending at scan cutoff";
-  candidates.sort((a,b) => b.strength - a.strength || b.relative - a.relative);
-  for (const candidate of candidates) {
-    if (Date.now() > deadline) { newsErrors++; break; }
-    const {group,item,chart,relative} = candidate;
-    if (rows.filter(r => r.group === group).length >= cfg.limit) {
-      candidate.result.reason = "Outside group top " + cfg.limit;
-      continue;
+  candidates.sort((a,b)=>compare(a.result,b.result));
+  // Check the strongest setups first. Once a pool is full, news can add at
+  // most five points to an unchecked candidate, so skip requests below that bound.
+  for (const strong of [true,false]) {
+    for (const {result,group,item,chart,relative} of candidates) {
+      if (Boolean(group)!==strong) continue;
+      const pool=strong ? qualified.map(r=>r.context) : screened;
+      const limit=(strong ? cfg.strong : cfg.potential)[item.kind];
+      const leaders=pool.filter(r=>r.kind===item.kind).sort(compare);
+      if (leaders.length>=limit) {
+        const best={...result,tone:result.direction.toLowerCase()};
+        if (compare(best,leaders[limit-1])>=0) continue;
+      }
+      if (Date.now()>deadline) { newsErrors++; break; }
+      const row=await evaluateWatchItem(item,undefined,chart,news);
+      result.newsUrl=row.stories?.[0]?.url;
+      result.tone=row.tone;
+      const conflict=row.conflict || (result.direction==="Bullish" && row.tone==="bearish") ||
+        (result.direction==="Bearish" && row.tone==="bullish");
+      if (conflict) {
+        result.reason="Conflicting news";
+        result.emerging=false;
+      }
+      if (!strong || conflict) {
+        screened.push(result);
+        continue;
+      }
+      row.indicators += " · Volume " + relative.toFixed(2) + "× average";
+      qualified.push({...row,group,context:result});
     }
-    const row = await evaluateWatchItem(item, undefined, chart, news);
-    candidate.result.checked = true;
-    candidate.result.news = row.news;
-    if (row.stance === "WAIT" || row.tone === (row.stance === "GO LONG" ? "bearish" : "bullish")) {
-      candidate.result.reason = "Conflicting news";
-      continue;
-    }
-    candidate.result.reason = null;
-    row.indicators += " · Volume " + relative.toFixed(2) + "× average";
-    rows.push({...row, group, context:candidate.result});
   }
-  // Cap extra news calls so a loose screen cannot consume the delivery window.
-  const alerts = screened.filter(r => r.reason && r.unusual && !r.checked)
-    .sort((a,b) => b.relative - a.relative).slice(0,10);
-  for (const alert of alerts) {
-    if (Date.now() > deadline) break;
-    const stories = await news(alert.symbol);
-    alert.news = stories[0]?.title?.slice(0,120);
-    alert.newsUrl = stories[0]?.url;
-  }
+  const seen=new Set(excluded);
+  const rows=shortlist(qualified,cfg.strong,seen);
+  const watch=shortlist(screened,cfg.potential,seen);
   const summary = params.feed.toUpperCase() + " · " + date + " · " + covered + "/" + assets.length +
-    " with daily history · " + liquid + " passed liquidity · " + rows.length + " selections" +
+    " with daily history · " + liquid + " passed liquidity · " + rows.length + " strong · " + watch.length + " potential" +
     (failed ? " · incomplete batch coverage" : "") + (newsErrors ? " · incomplete news checks" : "");
-  const watch = screened.filter(r => r.reason).sort((a,b) => b.relative - a.relative);
   return {rows, summary, date, watch, cfg};
 }

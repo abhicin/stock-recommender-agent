@@ -1,5 +1,5 @@
 import { safeLink } from "./retrieval.js";
-import { groups, tickerKey, watchlistKeys } from "./discovery.js";
+import { groups, shortlist, watchlistKeys } from "./discovery.js";
 import { riskPlan, price } from "./insights.js";
 import { chartThreshold, formatReport } from "./recommend.js";
 
@@ -67,7 +67,7 @@ function references(sources) {
 
 // Escape user and provider text before applying the limited markup Telegram accepts.
 function labeled(text) {
-  return escape(text).replace(/(^| · | vs )(RSI\(14\)|MACD|signal|SMA20|SMA50|Volume|Last|News|Chart score|Long threshold|Short threshold|Thresholds|AI(?: \((?:bullish|bearish|neutral|mixed)\))?:|Risk:|R:R|Watch support|Resistance)(?= |$)/g,
+  return escape(text).replace(/(^| · | vs )(RSI\(14\)|RSI|Reason:|MACD|signal|SMA20|SMA50|Volume|Last|News|Chart score|Long threshold|Short threshold|Thresholds|AI(?: \((?:bullish|bearish|neutral|mixed)\))?:|Risk:|R:R|Watch support|Resistance)(?= |\u00a0|$)/g,
     "$1<b>$2</b>");
 }
 
@@ -96,12 +96,12 @@ export function render({rows,skipped,text,discovery,ai},rich=false) {
     html+='<h'+level+' style="'+css+';margin:16px 0 6px">'+escape(label)+'</h'+level+'>';
     add(label,(level===2?"━━ ":level===4?"• ":"")+"<b>"+escape(label)+"</b>");
   };
-  function byAsset(items,level,show,watch=false) {
+  function byAsset(items,level,show) {
     const assets=Object.groupBy(items,r=>r.kind || (/ETF|ETP/.test(r.type) ? "etf" : "stock"));
     for (const [kind,label] of [["etf","ETFs"],["stock","Stocks"]]) {
       const list=assets[kind];
       if (!list?.length) continue;
-      heading(label+(watch?" to Watch":"")+" ("+list.length+")",level);
+      heading(label+" ("+list.length+")",level);
       show(list);
     }
   }
@@ -140,42 +140,34 @@ export function render({rows,skipped,text,discovery,ai},rich=false) {
   if (skipped.length) paragraph("Unavailable: "+skipped.join(", "));
   if (discovery) {
     const seen=watchlistKeys({rows,skipped});
-    const unique=r=>{
-      const key=tickerKey(r.symbol);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    };
-    const selected=discovery.rows.filter(unique);
-    const watch=(discovery.watch||[]).filter(unique);
+    const selected=shortlist(discovery.rows,discovery.cfg?.strong,seen);
+    const potential=shortlist(discovery.watch||[],discovery.cfg?.potential,seen);
     heading("Market discovery");
-    paragraph(discovery.summary.replace(/\d+ selections?\b/,selected.length+" selected"));
+    const counts=selected.length+" strong · "+potential.length+" potential";
+    paragraph(discovery.summary.replace(/\d+ (?:selections?\b|strong · \d+ potential)/,counts));
     heading("Strong Opportunities ("+selected.length+")",3);
     byAsset(selected,4,list=>list.forEach(card));
-    for (const emerging of [true,false]) {
-      const items=watch.filter(r=>Boolean(r.emerging)===emerging);
-      const cap=discovery.cfg?.watchLimit??50;
-      heading((emerging?"Emerging Opportunities":"Watch Opportunities")+" ("+items.length+")",3);
-      if (!items.length) continue;
-      paragraph("Monitor only · volume vs 20-day average"+(items.length>cap?" · top "+cap:""));
-      byAsset(items.slice(0,cap),4,assetRows=>{
-        for (const [reason,list] of Object.entries(Object.groupBy(assetRows,r=>r.reason))) {
-          paragraph(reason);
-          const plain=[],formatted=[];
-          for (const r of list) {
-            const [marker,color]=style(r.direction.toLowerCase());
-            const label=r.symbol+" ("+r.relative.toFixed(2)+"×)"+(r.unusual?" · Unusual volume":"");
-            const detail=[money(r.price),signed(r.change),r.direction,r.type,Number.isFinite(r.reward)?"R:R 1:"+r.reward.toFixed(2):null].filter(Boolean).join(" · ");
-            const ref=references([{url:r.newsUrl,type:"News"}]);
-            html+='<div style="margin:4px 0;padding:8px;background:'+color+'"><b>'+marker+" "+escape(label)+'</b> · '+
-              labeled(detail)+(ref.rich?" · "+ref.rich:"")+'</div>';
-            plain.push(marker+" "+label+" · "+detail+(ref.plain?" · "+ref.plain:""));
-            formatted.push(marker+" <b>"+escape(label)+"</b> · "+labeled(detail)+(ref.rich?" · "+ref.rich:""));
-          }
-          blocks.push(...(rich?formatted:plain));
-        }
-      },!emerging);
-    }
+    heading("Potential Opportunities ("+potential.length+")",3);
+    if (potential.length) paragraph("Monitor only · volume vs 20-day average");
+    byAsset(potential,4,list=>{
+      for (const r of list) {
+        const [marker,color]=style(r.direction.toLowerCase());
+        const tag=r.emerging?"Near confirmation":r.unusual?"Unusual volume":
+          r.breakout?"Breakout watch":"Awaiting confirmation";
+        const label=r.symbol+" — "+tag;
+        const detail=[money(r.price),signed(r.change),r.type==="Leveraged/inverse ETP"?r.type:null,"Volume "+r.relative.toFixed(2)+"×",
+          Number.isFinite(r.technical?.rsi14)?"RSI "+r.technical.rsi14.toFixed(1):null,
+          Number.isFinite(r.reward)?"R:R\u00a01:"+r.reward.toFixed(2):null].filter(Boolean).join(" · ");
+        const why="Reason: "+r.reason;
+        const ref=references([{url:r.newsUrl,type:"News"}]);
+        const header="<b>"+marker+" "+escape(label)+"</b>";
+        const extra=ref.rich?" · "+ref.rich:"";
+        html+='<div style="margin:6px 0;padding:10px;background:'+color+'">'+header+
+          '<br>'+labeled(detail)+'<br>'+labeled(why)+extra+'</div>';
+        add([marker+" "+label,detail,why,ref.plain].filter(Boolean).join("\n"),
+          [header,labeled(detail),labeled(why)+extra].join("\n"));
+      }
+    });
   }
   const footer="Long = bullish · Short = bearish · WAIT = monitor. Chart points measure direction and magnitude, not win probability. Short losses can be unlimited.";
   const note=ai?.provider ? "AI · "+ai.provider+" / "+ai.model+(ai.rag?" · "+ai.evidenceCount+" retrieved sources":"") : "";

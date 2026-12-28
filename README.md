@@ -164,14 +164,18 @@ Each variable has a default. Set only the overrides you need. Forks must opt in 
 | `MIN_RELATIVE_VOLUME` | 1.5 | Latest volume divided by that average must exceed this |
 | `MIN_DOLLAR_VOLUME` | 5000000 | Minimum latest close times volume in USD |
 | `MIN_RISK_REWARD` | 2 | Minimum estimated reward per dollar at risk for strong setups |
-| `EMERGING_RISK_REWARD` | 1.5 | Emerging minimum, at most the strong minimum. Both must be at least 0.01 |
+| `EMERGING_RISK_REWARD` | 1.5 | Near-confirmation minimum, at most the strong minimum. Both must be at least 0.01 |
 | `RSI_LOW` / `RSI_HIGH` | 30 / 70 | Short lower bound (0–50) and long upper bound (50–100) |
 | `LOW_PRICE_MAX` | 5 | Upper USD limit for low-priced stocks |
 | `BREAKOUT_DISTANCE_PCT` | 2 | Maximum percent below previous 20-session high (0–100) |
 | `UNUSUAL_VOLUME_MULTIPLE` | 5 | Flag volume at or above this multiple (minimum 0.01) |
 | `NEWS_LOOKBACK_HOURS` | 48 | Alpaca news window, whole hours 1–168 |
-| `MAX_PER_GROUP` | 5 | Strong results per strategy, integer 1–20 |
-| `MAX_WATCH_PER_GROUP` | 50 | Display limit for each monitoring list, integer 1–100 |
+| `MAX_STRONG_STOCKS` | 3 | Strong stocks, integer 1–5 |
+| `MAX_STRONG_ETFS` | 3 | Strong ETFs, integer 1–5 |
+| `MAX_POTENTIAL_STOCKS` | 3 | Potential stocks, integer 1–5 |
+| `MAX_POTENTIAL_ETFS` | 3 | Potential ETFs, integer 1–5 |
+| `MAX_PER_GROUP` | Legacy | Values 1–2 narrow both strong defaults. Explicit asset limits take priority. |
+| `MAX_WATCH_PER_GROUP` | Legacy | Values 1–2 narrow both potential defaults. Explicit asset limits take priority. |
 | `SMTP_PORT` | 587 | Mail port, overrides the legacy port secret. Keep SMTP_HOST in Secrets |
 
 **Optional one-time setup** to make all 16 screening and channel defaults visible in the GitHub UI. From a local checkout with Node.js and the [GitHub CLI](https://cli.github.com/) installed, sign in with an account that can manage Actions variables. Replace OWNER/REPO with your fork.
@@ -183,7 +187,7 @@ node init-variables.js OWNER/REPO
 
 The command only creates missing variables. It leaves secrets, schedule switches and SMTP port untouched. You can skip it entirely and add individual overrides in GitHub.
 
-For example, to get a shorter evening report, set `ENABLE_MORNING=false`, `MAX_PER_GROUP=3` and `MAX_WATCH_PER_GROUP=10` as three separate variables. Exact run times live in the [workflow file](.github/workflows/stock-recommendations.yml) because GitHub cron does not accept repository variables. If changing the times, also update the matching schedule conditions and REPORT_SLOT.
+For a shorter report set `MAX_POTENTIAL_STOCKS=1` and `MAX_POTENTIAL_ETFS=1`. This keeps up to six strong opportunities and two potential ones. Exact run times live in the [workflow file](.github/workflows/stock-recommendations.yml) because GitHub cron does not accept repository variables. If changing the times, also update the matching schedule conditions and REPORT_SLOT.
 
 ## Daily reports
 
@@ -291,8 +295,11 @@ Morning reports use the previous trading session’s completed bars and refresh 
 - Discovery uses delayed consolidated SIP bars where available. An access denial falls back to IEX, whose volume covers only one exchange. Each report identifies the feed, date, coverage, liquidity count and number of matches.
 - Set the Actions variable `MIN_STOCK_PRICE` to change the default strict cutoff of $1. The latest close must exceed it. Require at least 50 daily bars, prior 20-session average volume over 1 million shares, latest volume over 1.5 times that average and closing price times volume of at least $5 million.
 - Long candidates require RSI above 50 through 70, MACD above its signal and close above SMA20. Shorts require RSI from 30 to below 50, MACD below its signal and close below SMA20. Both require estimated reward of at least twice the risk. Alpaca headlines from the last 48 hours are checked for conflicting sentiment. Missing headlines are marked unavailable.
-- Each symbol appears once. ETFs take priority, then stocks at or below $5, then bullish breakout candidates within 2% of or above the prior 20-session high, then other bullish and bearish stocks. Up to five per group are ranked by technical strength with relative volume breaking ties. Empty groups are omitted. A short signal does not verify borrow availability.
-- **My watchlist** separates ETFs and stocks. Under **Market discovery**, each of the three categories separates ETFs and stocks when present. **Strong Opportunities** lists selected signals with trade levels. **Emerging Opportunities** lists technically aligned liquidity passers with risk/reward of at least 1:1.5 but below 1:2. **Watch Opportunities** splits the remaining liquidity passers into **ETFs to Watch** and **Stocks to Watch**. The latter two lists are for monitoring only, with up to 50 tickers each by relative volume grouped by the first exclusion reason. News may not have been checked for these tickers.
+- **My watchlist** keeps all configured symbols. Discovery excludes those symbols, including unavailable ones, and lists each security only once.
+- **Strong Opportunities** shows actionable setups with trade levels. Strategy labels such as Breakout watch and Low-priced stocks share the stock limit. A short signal cannot verify borrow availability.
+- **Potential Opportunities** combines the former monitoring lists. Each entry includes its screening reason. Near confirmation means the technical checks pass at the lower reward threshold. Other labels flag unusual volume, proximity to a breakout or pending confirmation. These rows do not enter simulated performance tracking.
+- Both sections show up to three ETFs and three stocks each by default, for up to twelve discoveries. Empty asset subsections are omitted. The summary reports daily history coverage, liquidity passers and displayed counts. Qualifying strong candidates outside the cap are omitted.
+- **Experimental ranking** applies separately within each category and asset type. It assigns 30 points times absolute chart score, up to 25 for reward/risk (full at 4:1 reward to risk), up to 20 for relative volume (full at 5×), five each for directional confirmation from RSI vs 50, MACD vs signal and price vs SMA20, and 10 for aligned news (five for missing, mixed or neutral direction and zero for conflicting news). The reward and volume components scale linearly to their caps. Missing plans earn no reward points. Ties favor higher relative volume then alphabetical ticker. AI commentary has no effect on the ranking. The weights have not been validated against trading outcomes.
 - Select **scan-test** for aggregate coverage without reading the watchlist or sending notifications. This check includes every eligible symbol. Actual reports exclude your watchlist. A scanner outage produces a watchlist-only report with a warning.
 
 ## Indicator glossary
