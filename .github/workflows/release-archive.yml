@@ -5,6 +5,10 @@ on:
       tag:
         description: Existing release tag
         required: true
+      use_main:
+        type: boolean
+        description: Package the current main commit with updated release documentation
+        default: false
       sha256:
         description: SHA-256 of the locally tested npm archive
         required: true
@@ -24,7 +28,7 @@ jobs:
           [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
       - uses: actions/checkout@v6
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ inputs.use_main && github.sha || format('refs/tags/{0}', inputs.tag) }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:

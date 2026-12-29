@@ -2,7 +2,7 @@
 
 ## 1.2.0
 
-**GitHub v1.2.0 adds optional AI research and a shorter market discovery report.** Existing forks can sync these changes without setting new variables. The npm package stays at v1.0.1.
+**GitHub v1.2.0 adds optional AI research and a shorter market discovery report.** Existing forks can sync these changes without setting new variables. The v1.2.0 CLI includes optional AI and financial research. Scheduling and performance tracking remain GitHub Actions features.
 
 ### What changed
 

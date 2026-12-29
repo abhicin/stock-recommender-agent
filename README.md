@@ -8,9 +8,9 @@ Review US stocks and ETFs from your terminal or get scheduled reports by email a
 
 **For research and education only.** The npm package cannot place orders. Signals can be wrong and market data can be delayed. You can lose money, including more than your initial investment when shorting.
 
-## What’s new in GitHub v1.2.0
+## What’s new in v1.2.0
 
-Use the [GitHub Actions setup](#fork-and-try-it-for-free) for the latest scheduled reports. The npm CLI remains at **v1.0.1**. The terminal example below reflects that version.
+Use the [GitHub Actions setup](#fork-and-try-it-for-free) for the latest scheduled reports. The v1.2.0 CLI includes ranked discovery, optional AI commentary and financial source retrieval. Scheduling and private performance tracking run through GitHub Actions.
 
 | Report section | What to expect |
 | --- | --- |
@@ -38,14 +38,13 @@ npx stock-recommender-agent preview
 Here is an excerpt with fictional prices.
 
 ```text
-DEMO · GO LONG · $102.00 · Strength 36/100
-Entry $100.00 · Target $108.00 · Stop $97.00 · Risk/reward 1:2.67
-The chart score is above the bullish threshold. Uptrend near support
-RSI(14) 61 · MACD 1.4 vs signal 1.1 · SMA20 $101 · SMA50 $99 · News bullish
-
-My watchlist · Stocks
-
-TEST · WAIT · $51.00 · Strength 4/100
+🟢 DEMO — GO LONG
+Last $102 · News bullish
+Entry  Target  Stop-loss  R:R
+$100   $108    $97        1:2.67
+Chart score +36 · Long threshold +15
+RSI(14) 61 · MACD 1.4 vs signal 1.1 · SMA20 $101 · SMA50 $99
+Uptrend near support
 ```
 
 DEMO’s planned entry risks $3 per share for a potential $8 gain. The ratio uses the $100 entry, so buying at the displayed $102 price would change the calculation. Strength measures the chart signal, not the probability of a profit. [Read the signal definitions](#reading-the-signals) or [look up an indicator](#indicator-glossary).
@@ -237,7 +236,7 @@ The report sends one combined model request when eligible data exists. It includ
 
 Email and Telegram display AI commentary separately. With private tracking enabled, new records can store provider, model, ticker sentiment and market sentiment. Weekly results group reviewed closed trades by agreement. These groups describe the same signals and cannot establish an AI performance benefit.
 
-For the current **GitHub source checkout**, set the same environment variables in your shell, using a secret manager for the key. Run `node bin/stock-agent.js recommend AAPL MSFT` or `node bin/stock-agent.js scan`. In JavaScript use `render(await annotate(report))` with the exports from `./index.js`. The published npm v1.0.1 predates these features.
+For the **v1.2.0 CLI**, set the same environment variables in your shell. Use a secret manager for the key. Run `stock-agent recommend AAPL MSFT` or `stock-agent scan`. In JavaScript, import `annotate`, `recommend` and `render` from `stock-recommender-agent` and use `render(await annotate(await recommend(["AAPL"])))`. AI analysis is disabled by default.
 
 ## Financial research and source links
 
@@ -261,7 +260,7 @@ Use **preview** for the offline format check. **ai-test** checks the model with 
 
 ## Simulated performance tracking
 
-**Beta since GitHub v1.1.0.** Tracking runs through GitHub Actions. The npm CLI remains at v1.0.1. Simulation tests have passed. Validation across live market sessions is still pending.
+**Beta since GitHub v1.1.0.** Tracking runs through GitHub Actions. Simulation tests have passed. Validation across live market sessions is still pending.
 
 This optional GitHub Actions feature follows scheduled reports accepted by at least one notification service. It places no orders. Manual runs, CLI reports and test messages never enter the history. Tracking starts with the next successfully delivered scheduled report after setup. There is no backfill of old recommendations.
 
