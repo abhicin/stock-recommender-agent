@@ -8,9 +8,11 @@ Review US stocks and ETFs from your terminal or get scheduled reports by email a
 
 **For research and education only.** The npm package cannot place orders. Signals can be wrong and market data can be delayed. You can lose money, including more than your initial investment when shorting.
 
-## What’s new in v1.2.0
+## What’s new in v1.3.0
 
-Use the [GitHub Actions setup](#fork-and-try-it-for-free) for the latest scheduled reports. The v1.2.0 CLI includes ranked discovery, optional AI commentary and financial source retrieval. Scheduling and private performance tracking run through GitHub Actions.
+The report now shows where AI agrees or conflicts with chart signals. AI stays off by default. When enabled, it reviews eligible symbols in batches of ten and reports coverage. Set `AI_MAX_TICKERS=10` to keep the previous cap and limit API costs.
+
+Use the [GitHub Actions setup](#fork-and-try-it-for-free) for the latest scheduled reports. The v1.3.0 CLI includes ranked discovery, optional AI commentary and financial source retrieval. Scheduling and private performance tracking run through GitHub Actions.
 
 | Report section | What to expect |
 | --- | --- |
@@ -240,7 +242,7 @@ The report sends up to ten symbols per model request. Market context goes in the
 
 Email and Telegram display AI commentary separately. With private tracking enabled, new records can store provider, model, ticker sentiment and market sentiment. Weekly results show counts, win rates and mean returns for closed simulations by alignment, including technical-only records. These groups describe the same signals and cannot establish an AI performance benefit.
 
-For the **v1.2.0 CLI**, set the same environment variables in your shell. Use a secret manager for the key. Run `stock-agent recommend AAPL MSFT` or `stock-agent scan`. In JavaScript, import `annotate`, `recommend` and `render` from `stock-recommender-agent` and use `render(await annotate(await recommend(["AAPL"])))`. AI analysis is disabled by default.
+For the **v1.3.0 CLI**, set the same environment variables in your shell. Use a secret manager for the key. Run `stock-agent recommend AAPL MSFT` or `stock-agent scan`. In JavaScript, import `annotate`, `recommend` and `render` from `stock-recommender-agent` and use `render(await annotate(await recommend(["AAPL"])))`. AI analysis is disabled by default.
 
 ## Financial research and source links
 

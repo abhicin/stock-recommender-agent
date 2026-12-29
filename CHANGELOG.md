@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 - Added signal alignment, optional conflict and watchlist risk/reward warnings, and weekly simulated performance by alignment.
-- AI remains opt-in. Enabled reports show coverage and batch all eligible symbols by default. Set AI_MAX_TICKERS to 10 to retain the previous spending limit on ticker count.
+- AI remains opt-in. Enabled reports show coverage and batch all eligible symbols by default. Set AI_MAX_TICKERS to 10 to retain the previous ticker cap and limit API costs.
 
 ## 1.2.0
 
