@@ -1,3 +1,4 @@
+import { policyForReport } from "./alignment.js";
 import { retrieve } from "./retrieval.js";
 import { chartProvider } from "./market/alpaca.js";
 import { fetchYahooHeadlines } from "./market/yahoo.js";
@@ -21,9 +22,9 @@ function options(env) {
   const provider = (env.AI_PROVIDER || "gemini").trim().toLowerCase();
   const model = env.AI_MODEL?.trim();
   const key = env.AI_API_KEY?.trim();
-  const limit = Number(env.AI_MAX_TICKERS || 10);
+  const limit = Number(env.AI_MAX_TICKERS || Infinity);
   if (!Object.hasOwn(endpoints,provider) || !model || !/^[\w.:/@-]{1,128}$/.test(model) ||
-      !Number.isInteger(limit) || limit<1 || limit>20 ||
+      (env.AI_MAX_TICKERS && !Number.isSafeInteger(limit)) || limit<1 ||
       (provider==="ollama" ? env.GITHUB_ACTIONS==="true" : !key)) throw Error();
   const rag=enabled(env.ENABLE_RAG);
   return {provider,model,key,limit,rag,news:on(env.AI_NEWS_ANALYSIS) && (!rag || on(env.RAG_ENABLE_NEWS)),
@@ -102,15 +103,20 @@ function parseNote(value,risk) {
 }
 
 export async function annotate(report,env=process.env,date,request=fetch) {
+  const assessmentPolicy = policyForReport(env);
+  if (assessmentPolicy.minimum || assessmentPolicy.review) report = {...report,assessmentPolicy};
   if (!enabled(env.ENABLE_AI_ANALYSIS)) return report;
-  const unavailable = message => ({...report,ai:{message}});
+  const rows = [...report.rows,...(report.discovery?.rows||[])];
+  const eligible = [...new Map(rows.filter(r=>["GO LONG","GO SHORT"].includes(r.stance))
+    .sort((a,b)=>Math.abs(b.chartScore)-Math.abs(a.chartScore)).map(r=>[r.symbol,r])).values()];
+  const coverage = count => "AI coverage "+count+"/"+eligible.length+" actionable tickers";
+  const riskEnabled = on(env.AI_RISK_ANALYSIS);
+  const unavailable = message => ({...report,ai:{message,coverage:coverage(0),riskEnabled}});
   let cfg;
   try { cfg=options(env); }
   catch { return unavailable("AI unavailable. Check provider, model, key and ticker limit."); }
   try {
-    const rows = [...report.rows,...(report.discovery?.rows||[])];
-    const selected = [...new Map(rows.filter(r=>["GO LONG","GO SHORT"].includes(r.stance))
-      .sort((a,b)=>Math.abs(b.chartScore)-Math.abs(a.chartScore)).map(r=>[r.symbol,r])).values()].slice(0,cfg.limit);
+    const selected = eligible.slice(0,cfg.limit);
     const documents = cfg.rag ? await retrieve(selected,env,request).catch(()=>new Map()) : new Map();
     const tickers = selected.map(({symbol,indicators,price,news})=>({
       symbol,price,indicators:clean(indicators),
@@ -120,7 +126,22 @@ export async function annotate(report,env=process.env,date,request=fetch) {
     const proxies = cfg.market ? await snapshot(env,request,date,cfg.news) : [];
     const market = proxies.length>=2 ? proxies : [];
     if (!tickers.length && !market.length) return unavailable("AI skipped. Insufficient eligible data.");
-    const result = await query(cfg,{tickers,proxies:market},request);
+    const result = {tickers:[]};
+    let lastError;
+    // Keep good batches even when another request times out or returns malformed JSON.
+    for (let start=0; start<Math.max(1,tickers.length); start+=10) {
+      const batch = tickers.slice(start,start+10);
+      try {
+        const answer = await query(cfg,{tickers:batch,proxies:start ? [] : market},request);
+        if (!start) result.market = answer.market;
+        if (Array.isArray(answer.tickers)) {
+          result.tickers.push(...answer.tickers.filter(t=>batch.some(r=>r.symbol===t?.symbol)));
+        }
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (!result.market && !result.tickers.length && lastError) throw lastError;
     const notes = new Map();
     for (const r of selected) {
       const value = result.tickers?.find(t=>t?.symbol===r.symbol);
@@ -141,10 +162,10 @@ export async function annotate(report,env=process.env,date,request=fetch) {
       ...(cfg.market ? [mood ? "Market sentiment · "+mood.sentiment+" · "+mood.reason+
         "\n"+market[0].date+" · Daily change · "+market.map(p=>p.symbol+" "+p.dayPct+"%").join(" · ")
         : "Market sentiment unavailable."] : []),
-      "Ticker coverage "+notes.size+"/"+tickers.length+" shortlisted"].join("\n");
+      coverage(notes.size)].join("\n");
     const evidence = [...documents.values()].flat();
     const attach = r=>notes.has(r.symbol) ? {...r,ai:notes.get(r.symbol)} : r;
-    return {...report,ai:{message,provider,model,market:mood?.sentiment,mood,proxies:market,
+    return {...report,ai:{message,coverage:coverage(notes.size),riskEnabled,provider,model,market:mood?.sentiment,mood,proxies:market,
       marketEnabled:cfg.market,rag:cfg.rag,evidenceCount:evidence.length,
       secCount:evidence.filter(d=>d.type!=="News").length, earningsCount:evidence.filter(d=>d.type==="Earnings").length},rows:report.rows.map(attach),
       ...(report.discovery && {discovery:{...report.discovery,rows:report.discovery.rows.map(attach)}})};

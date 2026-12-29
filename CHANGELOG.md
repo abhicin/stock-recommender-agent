@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added signal alignment, optional conflict and watchlist risk/reward warnings, and weekly simulated performance by alignment.
+- AI remains opt-in. Enabled reports show coverage and batch all eligible symbols by default. Set AI_MAX_TICKERS to 10 to retain the previous spending limit on ticker count.
+
 ## 1.2.0
 
 **GitHub v1.2.0 adds optional AI research and a shorter market discovery report.** Existing forks can sync these changes without setting new variables. The v1.2.0 CLI includes optional AI and financial research. Scheduling and performance tracking remain GitHub Actions features.

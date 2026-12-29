@@ -84,7 +84,7 @@ test("private tracking keeps labels and compares agreement only for closed trade
   assert.equal(records[0].aiModel,env.AI_MODEL);
   assert.doesNotMatch(summary(records,"2027-01-01"),/Aligned/);
   Object.assign(records[0],{end:"2026-12-29",result:2});
-  assert.match(summary(records,"2027-01-01"),/Aligned \(1\) · 2.00%/);
+  assert.match(summary(records,"2027-01-01"),/Aligned \(1\) · Wins 100.00% · Mean 2.00%/);
 });
 test("news can be sent separately from risk and from market sentiment",async()=>{
   const report=sampleReport();
@@ -103,4 +103,46 @@ test("quota diagnostics exclude provider text and credentials",async()=>{
   },{status:429}));
   assert.match(out.ai.message,/HTTP 429 · insufficient_quota/);
   assert.doesNotMatch(out.ai.message,/sensitive|fake-key/);
+});
+
+test("coverage appears only with AI enabled, including when no notes are usable",async()=>{
+  for (const flag of ["false","true"]) {
+    const out=await annotate(sampleReport(),{...env,ENABLE_AI_ANALYSIS:flag},null,async()=>response({}));
+    for (const body of [render(out).html,render(out,true).telegram.join("\n"),render(out).telegram]) {
+      assert.equal(body.includes("AI coverage 0/3"),flag==="true");
+      if(flag==="false") assert.doesNotMatch(body,/AI coverage|Alignment:/);
+    }
+  }
+});
+
+test("GLW and INTU show independent signals and review warnings on both channels",async()=>{
+  const report=sampleReport();
+  report.rows=["GLW","INTU"].map((symbol,i)=>({...report.rows[0],symbol,kind:"stock",sellAt:i?103.69:107.77}));
+  delete report.discovery;
+  const out=await annotate(report,{...env,WATCHLIST_MIN_RISK_REWARD:"2",AI_CONFLICT_POLICY:"review"},null,
+    async()=>response({tickers:[{symbol:"GLW",sentiment:"neutral",reason:"Mixed"},
+      {symbol:"INTU",sentiment:"bearish",reason:"Downtrend"}]}));
+  for(const body of [render(out).html,render(out,true).telegram.join("\n")]) {
+    assert.match(body.replaceAll("<b>","").replaceAll("</b>",""),/GLW — GO LONG.*Partially aligned.*INTU — GO LONG.*Conflicting.*AI opposes chart.*R:R below 1:2/s);
+    assert.match(body,/Technical risk:/);
+    assert.match(body,/AI coverage 2\/2/);
+  }
+});
+
+test("batched AI isolates failed batches and counts capped symbols in total",async()=>{
+  const report=sampleReport();
+  delete report.discovery;
+  report.rows=Array.from({length:23},(_,i)=>({...report.rows[0],symbol:"S"+i}));
+  for(const cap of ["","11"]) {
+    const sizes=[];
+    const out=await annotate(report,{...env,AI_MAX_TICKERS:cap},null,async(url,opt)=>{
+      const {tickers}=JSON.parse(JSON.parse(opt.body).messages.at(-1).content);
+      sizes.push(tickers.length);
+      if(sizes.length===2) throw Error("offline");
+      return response({tickers:tickers.map(({symbol})=>({symbol,sentiment:"bullish",reason:"Momentum"}))});
+    });
+    assert.deepEqual(sizes,cap?[10,1]:[10,10,3]);
+    assert.equal(out.ai.coverage,"AI coverage "+(cap?10:13)+"/23 actionable tickers");
+    assert.equal(out.rows[10].ai,undefined);
+  }
 });

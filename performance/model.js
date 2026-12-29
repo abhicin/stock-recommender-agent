@@ -1,3 +1,4 @@
+import { alignment } from "../trading_bot/alignment.js";
 import { riskPlan } from "../trading_bot/insights.js";
 import { tickerKey } from "../trading_bot/discovery.js";
 import { easternDate } from "../trading_bot/market/calendar.js";
@@ -25,7 +26,7 @@ export function capture(records, report, now, env) {
       if (!["GO LONG","GO SHORT"].includes(row.stance) || blocked.has(tickerKey(row.symbol))) continue;
       const plan = riskPlan(row);
       const {symbol,stance,indicators,tone,chartScore,kind,price} = row;
-      records.push({symbol,stance,source,date,issued:now.toISOString(),kind,price,indicators,tone,
+      records.push({alignment:alignment(stance,row.ai?.sentiment),symbol,stance,source,date,issued:now.toISOString(),kind,price,indicators,tone,
         ...(report.ai?.provider && {aiProvider:report.ai.provider,aiModel:report.ai.model,
           aiMarket:report.ai.market,aiSentiment:row.ai?.sentiment}),
         strength:Math.round(Math.abs(chartScore)*100), ...plan,...rules,
@@ -101,13 +102,13 @@ export function summary(records, date) {
       for (const [label,list] of Object.entries(Object.groupBy(closed,group)))
         lines.push(label+" ("+list.length+") · "+pct(mean(list,"result")));
     }
-    const reviewed = closed.filter(r=>r.aiSentiment);
-    if (reviewed.length) {
+    if (closed.some(r=>r.aiSentiment || r.alignment)) {
       lines.push("AI commentary · Same simulated signals, grouped by agreement");
-      for (const [label,list] of Object.entries(Object.groupBy(reviewed,r=>
-        ["neutral","mixed"].includes(r.aiSentiment) ? "Inconclusive" :
-        (r.stance==="GO LONG")===(r.aiSentiment==="bullish") ? "Aligned" : "Opposed")))
-        lines.push(label+" ("+list.length+") · "+pct(mean(list,"result")));
+      const group = r=>r.alignment || alignment(r.stance,r.aiSentiment);
+      for (const [label,list] of Object.entries(Object.groupBy(closed,group))) {
+        const wins = list.filter(r=>r.result>0).length;
+        lines.push(label+" ("+list.length+") · Wins "+pct(100*wins/list.length)+" · Mean "+pct(mean(list,"result")));
+      }
     }
     for (const [symbol,list] of Object.entries(Object.groupBy(closed,r=>r.benchmark))) {
       const matched = list.filter(r=>Number.isFinite(r.market));

@@ -1,3 +1,4 @@
+import { assessment } from "./alignment.js";
 import { safeLink } from "./retrieval.js";
 import { groups, shortlist, watchlistKeys } from "./discovery.js";
 import { riskPlan, price } from "./insights.js";
@@ -67,7 +68,7 @@ function references(sources) {
 
 // Escape user and provider text before applying the limited markup Telegram accepts.
 function labeled(text) {
-  return escape(text).replace(/(^| · | vs )(RSI\(14\)|RSI|Reason:|MACD|signal|SMA20|SMA50|Volume|Last|News|Chart score|Long threshold|Short threshold|Thresholds|AI(?: \((?:bullish|bearish|neutral|mixed)\))?:|Risk:|R:R|Watch support|Resistance)(?= |\u00a0|$)/g,
+  return escape(text).replace(/(^| · | vs )(RSI\(14\)|RSI|Reason:|MACD|signal|SMA20|SMA50|Volume|Last|News|Chart score|Long threshold|Short threshold|Thresholds|AI(?: \((?:bullish|bearish|neutral|mixed)\))?:|Alignment:|Review:|Technical risk:|Risk:|R:R|Watch support|Resistance)(?= |\u00a0|$)/g,
     "$1<b>$2</b>");
 }
 
@@ -84,7 +85,7 @@ function chartLabel(row) {
   return "Chart score "+shown+" · "+cutoff;
 }
 
-export function render({rows,skipped,text,discovery,ai},rich=false) {
+export function render({rows,skipped,text,discovery,ai,assessmentPolicy},rich=false) {
   const title=text.split("\n")[0].replace(/(\d{4}-\d\d-\d\d)T(\d\d:\d\d):[\d.]+Z/,"$1 $2 UTC");
   let html='<div style="max-width:640px;margin:auto;color:#163344;font:15px/1.45 Arial,sans-serif"><p style="color:#526879">'+escape(title)+'</p>';
   const blocks=[rich ? escape(title) : title];
@@ -117,16 +118,25 @@ export function render({rows,skipped,text,discovery,ai},rich=false) {
   } else if (ai?.marketEnabled) paragraph("Market sentiment unavailable.");
   else if (ai && !ai.provider) paragraph(ai.message);
 
+  if (ai?.coverage) paragraph(ai.coverage);
   function card(r) {
+    const {label,plan:technical,warnings}=assessment(r,rows.includes(r),assessmentPolicy);
+    const fallback = technical
+      ? (100*Math.abs(technical.entry-technical.stop)/technical.entry).toFixed(1)+"% from entry to stop"
+      : "No valid stop level";
     const [marker,color]=style(r.stance);
     const category=r.group && !["Bullish stocks","Bearish stocks","ETFs"].includes(r.group) ? " · "+r.group : "";
     const header=r.symbol+" — "+r.stance+category;
     const plan=levels(r);
     const meta=["Last "+money(r.price),r.context?.unusual?"Unusual volume":null,
       "News "+r.tone].filter(Boolean).join(" · ");
-    const details=[chartLabel(r),r.indicators,r.conflict?"News conflicts with chart":null,
+    const details=[
+      ai && "Alignment: "+(label==="Conflicting" ? "⚠️ " : "")+label,
+      warnings.length && "Review: "+warnings.join(" · "),
+      chartLabel(r),r.indicators,r.conflict?"News conflicts with chart":null,
       r.ai ? "AI ("+r.ai.sentiment+"): "+r.ai.reason : r.chart?.replace(/ \(net [^)]+\)$/,""),
-      r.ai?.risk && "Risk: "+r.ai.risk].filter(Boolean);
+      r.ai?.risk ? "Risk: "+r.ai.risk :
+        ai?.riskEnabled && r.stance!=="WAIT" && "Technical risk: "+fallback].filter(Boolean);
     const refs=references(ai?.rag ? r.ai?.sources : [{type:"News",url:r.stories?.[0]?.url}]);
     html+='<div style="margin:10px 0;padding:12px;border-radius:8px;background:'+color+'"><b>'+marker+' '+
       escape(header)+'</b><br><small>'+labeled(meta)+'</small><br>'+plan.html+

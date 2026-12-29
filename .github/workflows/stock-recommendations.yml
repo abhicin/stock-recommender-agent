@@ -126,6 +126,8 @@ jobs:
           RAG_INCLUDE_CITATIONS: ${{ vars.RAG_INCLUDE_CITATIONS }}
           SEC_CONTACT_EMAIL: ${{ vars.ENABLE_AI_ANALYSIS == 'true' && vars.ENABLE_RAG == 'true' && secrets.SEC_CONTACT_EMAIL || '' }}
           AI_MAX_TICKERS: ${{ vars.AI_MAX_TICKERS }}
+          WATCHLIST_MIN_RISK_REWARD: ${{ vars.WATCHLIST_MIN_RISK_REWARD }}
+          AI_CONFLICT_POLICY: ${{ vars.AI_CONFLICT_POLICY }}
           AI_NEWS_ANALYSIS: ${{ vars.AI_NEWS_ANALYSIS }}
           AI_RISK_ANALYSIS: ${{ vars.AI_RISK_ANALYSIS }}
           AI_MARKET_SENTIMENT: ${{ vars.AI_MARKET_SENTIMENT }}
