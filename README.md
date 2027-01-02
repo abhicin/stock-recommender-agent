@@ -29,6 +29,16 @@ The four [discovery limits](#repository-variables) are optional and accept 1–5
 
 The score clears the long threshold by four points. It measures chart direction and magnitude. [Read the methodology](https://github.com/abhicin/stock-recommender-agent/blob/main/docs/algorithm.pdf) for worked examples.
 
+## Architecture
+
+GitHub Actions runs the code from your fork. The local CLI and JavaScript API use the same Node.js analysis modules. The rules engine generates the signal before any AI request, so a report can still run when AI is disabled or unavailable.
+
+![Stock Recommender Agent architecture showing the rules engine, optional AI research, report delivery and private tracking](https://raw.githubusercontent.com/abhicin/stock-recommender-agent/main/docs/architecture.png)
+
+Dashed arrows show optional steps. After a scheduled report reaches at least one delivery channel, the tracker can record signals in a private GitHub repository and evaluate simulated outcomes against later market data.
+
+[Full-size PNG](https://raw.githubusercontent.com/abhicin/stock-recommender-agent/main/docs/architecture.png) · [Editable SVG](https://github.com/abhicin/stock-recommender-agent/blob/main/docs/architecture.svg) · [Signal methodology](https://github.com/abhicin/stock-recommender-agent/blob/main/docs/algorithm.md)
+
 ## Try a sample report
 
 With **Node.js 22 or newer**, run the preview without an account or API keys. After npm downloads the package, the preview runs offline and sends no messages.
